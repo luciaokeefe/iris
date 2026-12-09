@@ -13,7 +13,7 @@ const PASOS: { n: Paso; nombre: string }[] = [
 ]
 
 export default function App() {
-  const { cargado, paso, irA, proyecto, renombrar, deshacer, rehacer } = useProyecto()
+  const { cargado, paso, irA, proyecto, renombrar, deshacer, rehacer, aviso, cerrarAviso } = useProyecto()
   const puedeDeshacer = useProyecto((s) => s.historial.length > 0)
   const puedeRehacer = useProyecto((s) => s.futuro.length > 0)
 
@@ -81,6 +81,15 @@ export default function App() {
             ))}
           </ol>
         </nav>
+
+        {aviso && (
+          <div role="status" className="mb-5 flex items-start gap-3 bg-rosa px-3 py-2.5 text-[14px] text-tinta">
+            <p className="flex-1">{aviso}</p>
+            <button type="button" onClick={cerrarAviso} aria-label="Cerrar aviso" className="px-1 text-[16px] leading-none">
+              ×
+            </button>
+          </div>
+        )}
 
         <main>
           {paso === 1 && <PasoFormato />}

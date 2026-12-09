@@ -13,9 +13,9 @@ const ROSA = rgb(0.949, 0.89, 0.882)
  * PDF de prueba: cada panel con su número de página bien grande y una flecha que marca
  * dónde queda la parte de arriba. Sirve para imprimir, doblar y comprobar el orden antes de usar fotos.
  */
-export async function pdfDePrueba(formato: Formato, hoja: HojaId = 'A4'): Promise<Uint8Array> {
-  const total = formato.totalPaginas(8)
-  const d = diagramar(formato, hoja, 'casa', total)
+export async function pdfDePrueba(formato: Formato, hoja: HojaId = 'A4', paginas = 8, hojasPorCuadernillo = 0): Promise<Uint8Array> {
+  const total = formato.totalPaginas(paginas)
+  const d = diagramar(formato, hoja, 'casa', total, { hojasPorCuadernillo })
   const doc = await PDFDocument.create()
   doc.setTitle(`Iris · prueba · ${formato.nombre}`)
   doc.setCreator('Iris')
@@ -61,6 +61,11 @@ export async function pdfDePrueba(formato: Formato, hoja: HojaId = 'A4'): Promis
       page.drawSvgPath(`M ${p1.x} ${-p1.y} L ${p2.x} ${-p2.y} L ${p3.x} ${-p3.y} Z`, { x: 0, y: 0, color: CORAL })
     }
     dibujarMarcas(page, d, { dobleces: true })
+    if (formato.dobleFaz) {
+      // Etiqueta chica para no mezclar las hojas: "HOJA 2 · DORSO".
+      const etiqueta = `HOJA ${cara.hoja + 1} · ${cara.lado === 'frente' ? 'FRENTE' : 'DORSO'}`
+      page.drawText(etiqueta, { x: pt(8), y: pt(d.alto - 10), size: 8, font: negrita, color: CORAL })
+    }
   }
 
   return doc.save()

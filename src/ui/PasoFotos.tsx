@@ -14,19 +14,18 @@ import {
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useState, type DragEvent } from 'react'
-import { diagramar } from '../core/geometria'
 import { guardarFoto } from '../estado/almacen'
 import { paginaVacia } from '../core/pagina'
-import { fotoPorId, useProyecto, type Foto, type Pagina } from '../estado/proyecto'
+import { diagramaDe, fotoPorId, useProyecto, type Foto, type Pagina } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { ACEPTA, importarFoto } from '../fotos/importar'
 import { Boton, Titulo, useUrlFoto } from './comunes'
 import { PaginaSvg } from './PaginaSvg'
 
 export function PasoFotos() {
-  const { proyecto, agregarFotos, asignarFoto, moverPagina, activarPagina, irA } = useProyecto()
+  const { proyecto, agregarFotos, asignarFoto, moverPagina, activarPagina, irA, cambiarCantidad } = useProyecto()
   const formato = buscarFormato(proyecto.formatoId)
-  const d = diagramar(formato, proyecto.impresion.hoja, proyecto.impresion.donde, proyecto.paginas.length)
+  const d = diagramaDe(proyecto)
   const medida = { ancho: d.pagina.ancho, alto: d.pagina.alto }
   const [progreso, setProgreso] = useState<{ hechas: number; total: number } | null>(null)
   const [fallidas, setFallidas] = useState<string[]>([])
@@ -93,7 +92,7 @@ export function PasoFotos() {
 
   return (
     <section>
-      <Titulo detalle="Se van poniendo en orden en las páginas vacías. Después las podés mover.">Subí tus fotos</Titulo>
+      <Titulo detalle={formato.paginasVariables ? 'Se van poniendo en orden. Si no alcanzan las páginas, se agregan solas antes de la contratapa.' : 'Se van poniendo en orden en las páginas vacías. Después las podés mover.'}>Subí tus fotos</Titulo>
 
       <label
         onDragOver={(e) => e.preventDefault()}
@@ -120,6 +119,22 @@ export function PasoFotos() {
           </div>
         )}
 
+        {formato.paginasVariables && (
+          <div className="mb-4 flex items-center justify-between gap-3 border-y border-linea py-3">
+            <span className="text-[15px]">
+              {proyecto.paginas.length} páginas
+              <span className="block text-[12px] text-tinta-2">Siempre de a 4: cada hoja doblada da 4 páginas.</span>
+            </span>
+            <div className="flex gap-2">
+              <Boton variante="chico" onClick={() => cambiarCantidad(-4)} aria-label="Sacar 4 páginas vacías" disabled={proyecto.paginas.length <= 8}>
+                − 4
+              </Boton>
+              <Boton variante="chico" onClick={() => cambiarCantidad(4)} aria-label="Agregar 4 páginas">
+                + 4
+              </Boton>
+            </div>
+          </div>
+        )}
         <p className="versalitas mb-2 text-[11px] text-tinta-2">Páginas en orden de lectura · mantené apretado para moverlas</p>
         <SortableContext items={proyecto.paginas.map((p) => `pag:${p.id}`)} strategy={rectSortingStrategy}>
           <ol className="grid grid-cols-4 gap-2">

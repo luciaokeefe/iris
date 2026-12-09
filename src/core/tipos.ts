@@ -33,6 +33,16 @@ export interface Panel {
   /** Página en orden de lectura, desde 0 (0 = tapa). */
   pagina: number
   rotacion: 0 | 180
+  /** En libros: de qué lado del panel queda el lomo (el doblez), para la compensación de corrimiento. */
+  lomo?: 'izq' | 'der'
+  /** En libros: cuántas hojas tiene por fuera dentro de su cuadernillo (0 = la de afuera). */
+  profundidad?: number
+}
+
+/** Opciones de armado que cambian la imposición (solo las usan los libros). */
+export interface OpcionesImposicion {
+  /** Hojas por cuadernillo. 0 = todas en un solo cuadernillo. */
+  hojasPorCuadernillo?: number
 }
 
 /** Una cara de una hoja ya impuesta: qué página va en cada panel. */
@@ -64,12 +74,18 @@ export interface Formato {
   volteo?: 'corto' | 'largo'
   /** Cantidad de páginas que termina teniendo para las páginas pedidas. */
   totalPaginas(pedidas: number): number
+  /** Si se pueden agregar y sacar páginas (los libros sí, el fanzine de 8 no). */
+  paginasVariables: boolean
+  /** Si se arma en cuadernillos cosidos. */
+  cuadernillos: boolean
   /** Imposición: para cada cara de cada hoja, qué página va en cada panel. Función pura. */
-  imponer(totalPaginas: number): CaraFormato[]
+  imponer(totalPaginas: number, opciones?: OpcionesImposicion): CaraFormato[]
   /** Líneas de corte y doblez de cada cara. */
   lineas: LineaGrilla[]
   cortes: number
   dobleces: number
+  /** Cómo se arma, en una frase: "1 corte, 3 dobleces" o "Doblar cada hoja y coser". */
+  armado: string
   papel: { recomendado: string; detalle: string }
   /** Nombre visible de una página: "Tapa", "Contratapa" o "Pág. 3". */
   nombrePagina(indice: number, total: number): string

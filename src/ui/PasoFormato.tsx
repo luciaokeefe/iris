@@ -1,4 +1,5 @@
 import { diagramar, medidaCm } from '../core/geometria'
+import { paginaVacia } from '../core/pagina'
 import { useProyecto } from '../estado/proyecto'
 import { FORMATOS, PROXIMAMENTE } from '../formatos'
 import { Boton, Creditos, Titulo } from './comunes'
@@ -21,15 +22,22 @@ export function PasoFormato() {
               <h3 className="mb-3 text-[18px] font-medium">{f.nombre}</h3>
               <Creditos
                 filas={[
-                  { etiqueta: 'Hoja', valor: `A4 ${f.orientacion}, ${f.dobleFaz ? 'doble faz' : 'una cara'}` },
-                  { etiqueta: 'Páginas', valor: `${total} de ${medidaCm(d.pagina.ancho, d.pagina.alto)}` },
-                  { etiqueta: 'Armado', valor: `${f.cortes} corte, ${f.dobleces} dobleces` },
+                  { etiqueta: 'Hoja', valor: `A4 ${f.orientacion}, ${f.dobleFaz ? `doble faz (volteo por borde ${f.volteo})` : 'una cara'}` },
+                  {
+                    etiqueta: 'Páginas',
+                    valor: f.paginasVariables ? `Desde ${total}, de a 4 · ${medidaCm(d.pagina.ancho, d.pagina.alto)}` : `${total} de ${medidaCm(d.pagina.ancho, d.pagina.alto)}`,
+                  },
+                  { etiqueta: 'Armado', valor: f.armado },
                 ]}
               />
               <Boton
                 variante="principal"
                 className="mt-4"
                 onClick={() => {
+                  // Pasar a un formato con menos páginas borra las que sobran: avisar si tienen algo.
+                  const sobran = proyecto.paginas.slice(f.totalPaginas(proyecto.paginas.length))
+                  const conAlgo = sobran.filter((p) => !paginaVacia(p)).length
+                  if (conAlgo && !window.confirm(`${f.nombre} tiene ${f.totalPaginas(proyecto.paginas.length)} páginas. Se van a sacar las últimas ${sobran.length} (${conAlgo} con fotos o texto). Lo podés deshacer. ¿Seguir?`)) return
                   elegirFormato(f.id)
                   irA(2)
                 }}

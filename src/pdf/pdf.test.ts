@@ -25,6 +25,7 @@ const proyecto = (cambios: Partial<Proyecto['impresion']> = {}, paginas?: Pagina
   paginas: paginas ?? Array.from({ length: 8 }, (_, i) => (i < 6 ? conFoto() : nuevaPagina())),
   fotos: [foto],
   impresion: { donde: 'casa', hoja: 'A4', copias: 10, color: true, marcarDobleces: false, ...cambios },
+  encuadernacion: { hojasPorCuadernillo: 0, corrimiento: false },
   creado: 0,
   modificado: 0,
 })
@@ -36,6 +37,22 @@ describe('PDF de prueba', () => {
     const { width, height } = doc.getPage(0).getSize()
     expect(width / MM_A_PT).toBeCloseTo(297, 1)
     expect(height / MM_A_PT).toBeCloseTo(210, 1)
+  })
+})
+
+describe('PDF de prueba de un libro', () => {
+  it('un libro A5 de 16 páginas son 8 caras A4 (4 hojas, frente y dorso)', async () => {
+    const { default: libroA5 } = await import('../formatos/libro-a5')
+    const doc = await PDFDocument.load(await pdfDePrueba(libroA5, 'A4', 16))
+    expect(doc.getPageCount()).toBe(8)
+  })
+
+  it('un libro A6 de 16 páginas son 4 caras A4 verticales', async () => {
+    const { default: libroA6 } = await import('../formatos/libro-a6')
+    const doc = await PDFDocument.load(await pdfDePrueba(libroA6, 'A4', 16))
+    expect(doc.getPageCount()).toBe(4)
+    const { width, height } = doc.getPage(0).getSize()
+    expect(width).toBeLessThan(height)
   })
 })
 
@@ -114,6 +131,29 @@ describe('textos y fondos en el PDF', () => {
     const bytes = await doc.save()
     expect(bytes.length).toBeGreaterThan(10_000)
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1)
+  })
+})
+
+describe('libros en el PDF', () => {
+  const libro = (total: number, hojasPorCuadernillo = 0): Proyecto => ({
+    ...proyecto({}, Array.from({ length: total }, conFoto)),
+    formatoId: 'libro-a5',
+    encuadernacion: { hojasPorCuadernillo, corrimiento: false },
+  })
+
+  it('un libro A5 de 24 páginas son 6 hojas: 12 caras en orden frente, dorso, frente, dorso…', () => {
+    const plan = planificar(libro(24))
+    expect(plan.caras).toHaveLength(12)
+    expect(plan.caras.map((c) => c.lado).slice(0, 4)).toEqual(['frente', 'dorso', 'frente', 'dorso'])
+    expect(fotosDelPlan(plan)).toHaveLength(24)
+  })
+
+  it('la nota dice doble faz, volteo por borde corto y cuántos cuadernillos', () => {
+    const nota = notaParaImprenta(libro(40, 4))
+    expect(nota).toContain('doble faz, volteando por el borde corto')
+    expect(nota).toContain('(10 hojas)')
+    const c = creditos(libro(40, 4)).find((x) => x.etiqueta === 'Cuadernillos')!
+    expect(c.valor).toBe('3 cuadernillos: 4 + 4 + 2 hojas')
   })
 })
 

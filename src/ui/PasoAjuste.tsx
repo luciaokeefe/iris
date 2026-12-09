@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FUENTES } from '../core/fuentes'
-import { diagramar } from '../core/geometria'
 import { MARGEN_MAX, PLANTILLAS, ubicarMarco, type Alineacion, type Forma, type Marco, type PlantillaId, type Texto } from '../core/pagina'
 import { AJUSTE_INICIAL, ZOOM_MAX, calcularRecorte, dpiEfectivo, type Ajuste } from '../core/recorte'
-import { fotoPorId, useProyecto } from '../estado/proyecto'
+import { diagramaDe, fotoPorId, useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { Boton, Titulo, useUrlFoto } from './comunes'
 import { EditorPagina } from './EditorPagina'
@@ -49,7 +48,7 @@ export function PasoAjuste() {
   const formato = buscarFormato(proyecto.formatoId)
   const total = proyecto.paginas.length
   const i = Math.min(paginaActiva, total - 1)
-  const d = diagramar(formato, proyecto.impresion.hoja, proyecto.impresion.donde, total)
+  const d = diagramaDe(proyecto)
   const pw = d.pagina.ancho
   const ph = d.pagina.alto
   const pagina = proyecto.paginas[i]
@@ -138,7 +137,7 @@ export function PasoAjuste() {
         {pestana === 'foto' && <PanelFoto pagina={i} marco={marco} tieneFoto={!!foto} />}
         {pestana === 'marco' && <PanelMarco pagina={i} marco={marco} />}
         {pestana === 'texto' && <PanelTexto pagina={i} texto={texto} textos={pagina.textos} />}
-        {pestana === 'pagina' && <PanelPagina pagina={i} fondo={pagina.fondo} plantilla={pagina.plantilla} proporcion={pw / ph} />}
+        {pestana === 'pagina' && <PanelPagina pagina={i} fondo={pagina.fondo} plantilla={pagina.plantilla} proporcion={pw / ph} puedeBorrar={formato.paginasVariables} />}
       </div>
 
       <Boton variante="principal" className="mt-8" onClick={() => irA(4)}>
@@ -298,8 +297,8 @@ function PanelTexto({ pagina, texto, textos }: { pagina: number; texto?: Texto; 
   )
 }
 
-function PanelPagina({ pagina, fondo, plantilla, proporcion }: { pagina: number; fondo: string; plantilla: PlantillaId; proporcion: number }) {
-  const { cambiarFondo, aplicarPlantilla } = useProyecto()
+function PanelPagina({ pagina, fondo, plantilla, proporcion, puedeBorrar }: { pagina: number; fondo: string; plantilla: PlantillaId; proporcion: number; puedeBorrar: boolean }) {
+  const { cambiarFondo, aplicarPlantilla, borrarPagina } = useProyecto()
   return (
     <>
       <Grupo titulo="Plantilla">
@@ -316,6 +315,14 @@ function PanelPagina({ pagina, fondo, plantilla, proporcion }: { pagina: number;
       <Grupo titulo="Color de fondo">
         <Colores valor={fondo} alCambiar={(c) => cambiarFondo(pagina, c)} />
       </Grupo>
+      {puedeBorrar && (
+        <Grupo titulo="Esta página">
+          <Boton variante="chico" onClick={() => borrarPagina(pagina)}>
+            Borrar esta página
+          </Boton>
+          <p className="text-[12px] text-tinta-2">Las siguientes se corren una para atrás. Para seguir con un múltiplo de 4 se agrega una en blanco antes de la contratapa.</p>
+        </Grupo>
+      )}
     </>
   )
 }

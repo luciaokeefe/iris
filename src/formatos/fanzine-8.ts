@@ -21,6 +21,8 @@ export const fanzine8: Formato = {
   filas: 2,
   dobleFaz: false,
   totalPaginas: () => 8,
+  paginasVariables: false,
+  cuadernillos: false,
   imponer: () => [
     {
       hoja: 0,
@@ -41,6 +43,7 @@ export const fanzine8: Formato = {
   ],
   cortes: 1,
   dobleces: 3,
+  armado: '1 corte, 3 dobleces',
   papel: {
     recomendado: 'Ilustración mate 115 g',
     detalle: 'Para fotos, ilustración mate de 115 a 150 g. Con 115 g dobla fácil; 150 g se siente más firme pero cuesta más doblarlo en el medio. Obra 90–120 g también sirve.',

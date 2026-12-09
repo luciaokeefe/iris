@@ -24,4 +24,4 @@ Estilo: ver [DESIGN.md](DESIGN.md).
 
 ## Estado
 
-Fase 1 y 2 listas: fanzine de 8 páginas de punta a punta, con editor completo (marcos, textos, fondos, plantillas, deshacer).
+Fases 1 a 3 listas: fanzine de 8 páginas y libros A5 y A6 en cuadernillos, con editor completo (marcos, textos, fondos, plantillas, deshacer).

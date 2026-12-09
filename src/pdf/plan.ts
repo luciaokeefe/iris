@@ -1,10 +1,9 @@
-import { diagramar, type Diagrama, type Lugar } from '../core/geometria'
+import type { Diagrama, Lugar } from '../core/geometria'
 import { DPI_EXPORTACION } from '../core/hojas'
 import { FONDO_BLANCO, maquetarTexto, paginaVacia, sangradoDeMarco, ubicarMarco, type LineaTexto, type Texto } from '../core/pagina'
 import { calcularRecorteConSangrado, dpiEfectivo, type Recorte } from '../core/recorte'
 import type { Rect } from '../core/tipos'
-import type { Foto, Proyecto } from '../estado/proyecto'
-import { buscarFormato } from '../formatos'
+import { diagramaDe, type Foto, type Proyecto } from '../estado/proyecto'
 
 export interface PiezaFondo {
   tipo: 'fondo'
@@ -63,8 +62,7 @@ export function puntoEnHoja(l: Lugar, x: number, y: number): { x: number; y: num
 
 /** Calcula qué se dibuja en cada hoja, sin tocar el navegador. La parte pesada (las fotos) va en exportar.ts. */
 export function planificar(p: Proyecto): Plan {
-  const formato = buscarFormato(p.formatoId)
-  const d = diagramar(formato, p.impresion.hoja, p.impresion.donde, p.paginas.length)
+  const d = diagramaDe(p)
   const pw = d.pagina.ancho
   const ph = d.pagina.alto
   const caras = d.caras.map((cara) => {

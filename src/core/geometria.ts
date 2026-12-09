@@ -1,5 +1,5 @@
 import { HOJAS, SANGRADO, ZONA_MARCAS } from './hojas'
-import type { Bordes, Donde, Formato, HojaId, Lado, Rect } from './tipos'
+import type { Bordes, Donde, Formato, HojaId, Lado, OpcionesImposicion, Rect } from './tipos'
 
 export interface Lugar {
   /** Página en orden de lectura, desde 0. */
@@ -40,12 +40,20 @@ export interface Diagrama {
 
 const SIN_SANGRADO: Bordes = { izq: 0, der: 0, arriba: 0, abajo: 0 }
 
+export interface OpcionesDiagrama extends OpcionesImposicion {
+  /**
+   * Compensación de corrimiento (creep), en mm por hoja: en un cuadernillo grueso las hojas de adentro
+   * sobresalen. Se corre el contenido de cada hoja hacia el lomo según qué tan adentro está.
+   */
+  corrimientoMm?: number
+}
+
 /**
  * Ubica cada página del formato en la hoja elegida, en milímetros.
  * En casa la grilla ocupa la hoja entera. En imprenta se achica para dejar
  * sangrado y lugar para las marcas de corte alrededor.
  */
-export function diagramar(formato: Formato, hojaId: HojaId, donde: Donde, totalPaginas: number): Diagrama {
+export function diagramar(formato: Formato, hojaId: HojaId, donde: Donde, totalPaginas: number, opciones: OpcionesDiagrama = {}): Diagrama {
   const base = HOJAS[hojaId]
   const horizontal = formato.orientacion === 'horizontal'
   const ancho = horizontal ? base.alto : base.ancho
@@ -69,11 +77,13 @@ export function diagramar(formato: Formato, hojaId: HojaId, donde: Donde, totalP
   const ultimaCol = formato.columnas - 1
   const ultimaFila = formato.filas - 1
 
-  const caras = formato.imponer(totalPaginas).map((cara) => ({
+  const corrimiento = opciones.corrimientoMm ?? 0
+  const caras = formato.imponer(totalPaginas, opciones).map((cara) => ({
     hoja: cara.hoja,
     lado: cara.lado,
     lugares: cara.paneles.map((p) => {
-      const rect = { x: area.x + p.col * pw, y: area.y + p.fila * ph, w: pw, h: ph }
+      const dx = corrimiento && p.lomo && p.profundidad ? (p.lomo === 'der' ? 1 : -1) * corrimiento * p.profundidad : 0
+      const rect = { x: area.x + p.col * pw + dx, y: area.y + p.fila * ph, w: pw, h: ph }
       // En el dorso la hoja está dada vuelta, pero los bordes exteriores siguen siendo exteriores.
       const enHoja: Bordes = sangrado
         ? {
@@ -105,6 +115,7 @@ export function diagramar(formato: Formato, hojaId: HojaId, donde: Donde, totalP
 
 /** "7,4 × 10,5 cm" */
 export function medidaCm(ancho: number, alto: number): string {
-  const f = (mm: number) => (Math.round(mm) / 10).toLocaleString('es-AR', { maximumFractionDigits: 1 })
+  // Redondeo para abajo al milímetro: 148,5 mm se lee 14,8 cm, como se nombra el A5.
+  const f = (mm: number) => (Math.floor(mm + 1e-6) / 10).toLocaleString('es-AR', { maximumFractionDigits: 1 })
   return `${f(ancho)} × ${f(alto)} cm`
 }

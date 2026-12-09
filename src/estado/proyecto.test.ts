@@ -65,3 +65,46 @@ describe('fotos', () => {
     expect(p.marcos[0].fotoId).toBe('a')
   })
 })
+
+describe('libros: cantidad de páginas', () => {
+  const fotos = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, nombre: `f${i}`, ancho: 10, alto: 10 }))
+
+  it('si sobran fotos en un libro, las pone en orden, agrega páginas antes de la contratapa y completa a múltiplo de 4', () => {
+    estado().elegirFormato('libro-a5')
+    estado().agregarFotos(fotos(22))
+    const paginas = estado().proyecto.paginas
+    expect(paginas).toHaveLength(24)
+    // Páginas 1 a 22 con las fotos en orden, la 23 en blanco y la contratapa libre.
+    expect(paginas.slice(0, 22).map((p) => p.marcos[0].fotoId)).toEqual(fotos(22).map((f) => f.id))
+    expect(paginas[22].marcos[0].fotoId).toBeNull()
+    expect(paginas[23].marcos[0].fotoId).toBeNull()
+    expect(estado().aviso).toContain('1 página en blanco')
+  })
+
+  it('en el fanzine de 8 no agrega páginas', () => {
+    estado().agregarFotos(fotos(12))
+    expect(estado().proyecto.paginas).toHaveLength(8)
+  })
+
+  it('agregar y sacar páginas de a 4; solo saca páginas vacías', () => {
+    estado().elegirFormato('libro-a6')
+    estado().cambiarCantidad(4)
+    expect(estado().proyecto.paginas).toHaveLength(12)
+    vi.advanceTimersByTime(2000)
+    estado().cambiarCantidad(-4)
+    expect(estado().proyecto.paginas).toHaveLength(8)
+    estado().agregarFotos(fotos(7))
+    estado().cambiarCantidad(-4)
+    expect(estado().proyecto.paginas).toHaveLength(8)
+  })
+
+  it('borrar una página agrega una en blanco antes de la contratapa', () => {
+    estado().elegirFormato('libro-a5')
+    estado().agregarFotos(fotos(7))
+    estado().borrarPagina(2)
+    const p = estado().proyecto.paginas
+    expect(p).toHaveLength(8)
+    expect(p.map((x) => x.marcos[0]?.fotoId ?? null)).toEqual(['f0', 'f1', 'f3', 'f4', 'f5', 'f6', null, null])
+    expect(estado().aviso).toContain('página en blanco')
+  })
+})

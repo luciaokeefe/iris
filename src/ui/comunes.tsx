@@ -7,7 +7,7 @@ export function Boton({ variante = 'secundario', className = '', ...props }: But
   const estilos: Record<Variante, string> = {
     principal: 'bg-coral text-coral-texto px-4 py-3.5 text-[13px] w-full',
     secundario: 'border border-tinta px-4 py-3 text-[13px] w-full',
-    chico: 'border border-linea px-2.5 py-2 text-[11px]',
+    chico: 'border border-linea px-2.5 py-2 text-[11px] whitespace-nowrap',
   }
   return (
     <button

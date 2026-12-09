@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { diagramar } from '../core/geometria'
 import { HOJAS } from '../core/hojas'
 import type { HojaId } from '../core/tipos'
-import { useProyecto } from '../estado/proyecto'
+import { diagramaDe, useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
-import { creditos, notaParaImprenta } from '../pdf/nota'
+import { creditos, notaParaImprenta, textoCuadernillos } from '../pdf/nota'
 import { fotosDelPlan, nombreArchivo, planificar } from '../pdf/plan'
 import { Boton, Creditos, Opcion, Titulo } from './comunes'
 import { AvisoDpi } from './PasoAjuste'
@@ -12,15 +11,19 @@ import { descargar, imprimir } from './salida'
 import { VistaHoja } from './VistaHoja'
 
 export function PasoImpresion() {
-  const { proyecto, configurarImpresion } = useProyecto()
+  const { proyecto, configurarImpresion, configurarEncuadernacion } = useProyecto()
+  const enc = proyecto.encuadernacion
   const imp = proyecto.impresion
   const formato = buscarFormato(proyecto.formatoId)
-  const d = diagramar(formato, imp.hoja, imp.donde, proyecto.paginas.length)
+  const d = diagramaDe(proyecto)
   const plan = planificar(proyecto)
   const vacias = plan.caras.flatMap((c) => c.vacias).length
   const bajas = fotosDelPlan(plan).filter((p) => p.dpi < 150)
   const [estado, setEstado] = useState<string | null>(null)
   const [copiada, setCopiada] = useState(false)
+  const [hojaVista, setHojaVista] = useState(0)
+  const hoja = Math.min(hojaVista, d.hojas - 1)
+  const caras = d.caras.map((c, i) => ({ ...c, i })).filter((c) => c.hoja === hoja)
 
   async function generar(accion: 'guardar' | 'imprimir') {
     try {
@@ -83,10 +86,57 @@ export function PasoImpresion() {
         </div>
       </div>
 
-      <h3 className="mt-8 mb-2 text-[16px] font-medium">Así sale la hoja</h3>
-      <VistaHoja diagrama={d} proyecto={proyecto} className="border border-linea" />
+      {formato.cuadernillos && (
+        <>
+          <h3 className="mt-8 mb-2 text-[16px] font-medium">Encuadernación</h3>
+          <p className="mb-3 text-[13px] text-tinta-2">
+            Cada cuadernillo son hojas dobladas una dentro de la otra. Con muchas hojas conviene armar varios cuadernillos de 4 o 5 y coserlos juntos.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[0, 3, 4, 5].map((n) => (
+              <Opcion key={n} activa={enc.hojasPorCuadernillo === n} onClick={() => configurarEncuadernacion({ hojasPorCuadernillo: n })} titulo={n === 0 ? 'Todas juntas' : `De a ${n} hojas`} />
+            ))}
+          </div>
+          <p className="mt-2 text-[14px]">{textoCuadernillos(proyecto)}</p>
+          <label className="mt-4 flex items-start gap-2 text-[14px]">
+            <input type="checkbox" checked={enc.corrimiento} onChange={(e) => configurarEncuadernacion({ corrimiento: e.target.checked })} className="mt-1 size-4 shrink-0 accent-[var(--coral)]" />
+            <span>
+              Compensar el corrimiento
+              <span className="block text-[12px] text-tinta-2">
+                En cuadernillos gruesos las hojas de adentro sobresalen un poco. Esto corre su contenido hacia el lomo (0,1 mm por hoja) para que quede parejo si después refilás el borde.
+              </span>
+            </span>
+          </label>
+        </>
+      )}
+
+      <h3 className="mt-8 mb-2 text-[16px] font-medium">Así sale {d.hojas > 1 ? 'cada hoja' : 'la hoja'}</h3>
+      {d.hojas > 1 && (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <Boton variante="chico" disabled={hoja === 0} onClick={() => setHojaVista(hoja - 1)} aria-label="Hoja anterior">
+            ←
+          </Boton>
+          <span className="text-[14px]">
+            Hoja {hoja + 1} de {d.hojas}
+          </span>
+          <Boton variante="chico" disabled={hoja === d.hojas - 1} onClick={() => setHojaVista(hoja + 1)} aria-label="Hoja siguiente">
+            →
+          </Boton>
+        </div>
+      )}
+      <div className={`grid gap-3 ${caras.length > 1 && formato.orientacion === 'vertical' ? 'grid-cols-2' : ''}`}>
+        {caras.map((c) => (
+          <figure key={c.i}>
+            {formato.dobleFaz && <figcaption className="versalitas mb-1 text-[11px] text-tinta-2">{c.lado === 'frente' ? 'Frente' : 'Dorso'}</figcaption>}
+            <VistaHoja diagrama={d} proyecto={proyecto} cara={c.i} className="border border-linea" />
+          </figure>
+        ))}
+      </div>
       <p className="mt-2 text-[12px] text-tinta-2">
-        Las páginas de arriba van dadas vuelta a propósito: quedan derechas al doblar. Línea coral: corte. Punteada: doblez.
+        {formato.dobleFaz
+          ? `Imprimí doble faz volteando por el borde ${formato.volteo}. Las páginas no quedan en orden en la hoja: se ordenan solas al doblar.`
+          : 'Las páginas de arriba van dadas vuelta a propósito: quedan derechas al doblar.'}{' '}
+        Línea coral: corte. Punteada: doblez.
       </p>
       {imp.donde === 'casa' && (
         <label className="mt-3 flex items-center gap-2 text-[14px]">
@@ -127,10 +177,10 @@ export function PasoImpresion() {
       </details>
 
       <div className="mt-8 border-t border-linea pt-4">
-        <p className="mb-2 text-[13px] text-tinta-2">¿Primera vez con este formato? Imprimí la hoja de prueba, doblala y fijate que los números queden en orden.</p>
+        <p className="mb-2 text-[13px] text-tinta-2">¿Primera vez con este formato? Imprimí la prueba (con las mismas páginas y cuadernillos que tu proyecto), doblala y fijate que los números queden en orden.</p>
         <Boton variante="chico" onClick={async () => {
             const { pdfDePrueba } = await import('../pdf/prueba')
-            descargar(await pdfDePrueba(formato, imp.hoja), `iris_${formato.id}_prueba.pdf`)
+            descargar(await pdfDePrueba(formato, imp.hoja, proyecto.paginas.length, enc.hojasPorCuadernillo), `iris_${formato.id}_prueba.pdf`)
           }}>
           Bajar PDF de prueba
         </Boton>
