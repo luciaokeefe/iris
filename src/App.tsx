@@ -45,7 +45,7 @@ export default function App() {
       {/* Lomo: la franja coral del borde, como el lomo de un libro, con el lema de la app. */}
       <aside className="fixed inset-y-0 left-0 z-10 flex w-7 justify-center bg-coral pt-4 text-coral-texto" aria-hidden="true">
         <span className="lomo versalitas truncate text-[11px]" style={{ maxHeight: 'calc(100dvh - 2rem)' }}>
-          Memory keeper
+          Book maker
         </span>
       </aside>
 
