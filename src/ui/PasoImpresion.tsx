@@ -177,6 +177,7 @@ export function PasoImpresion() {
       </details>
 
       <div className="mt-8 border-t border-linea pt-4">
+        {formato.enPrueba && <p className="mb-3 bg-rosa px-2.5 py-2 text-[13px] text-rosa-texto">{formato.enPrueba}</p>}
         <p className="mb-2 text-[13px] text-tinta-2">¿Primera vez con este formato? Imprimí la prueba (con las mismas páginas y cuadernillos que tu proyecto), doblala y fijate que los números queden en orden.</p>
         <Boton variante="chico" onClick={async () => {
             const { pdfDePrueba } = await import('../pdf/prueba')

@@ -25,11 +25,16 @@ export function PasoFormato() {
                   { etiqueta: 'Hoja', valor: `A4 ${f.orientacion}, ${f.dobleFaz ? `doble faz (volteo por borde ${f.volteo})` : 'una cara'}` },
                   {
                     etiqueta: 'Páginas',
-                    valor: f.paginasVariables ? `Desde ${total}, de a 4 · ${medidaCm(d.pagina.ancho, d.pagina.alto)}` : `${total} de ${medidaCm(d.pagina.ancho, d.pagina.alto)}`,
+                    valor: f.paginasVariables
+                      ? `Desde ${total}, de a 4 · ${medidaCm(d.pagina.ancho, d.pagina.alto)}`
+                      : f.dorsoOpcional
+                        ? `${total / 2} paneles de ${medidaCm(d.pagina.ancho, d.pagina.alto)}, más dorso opcional`
+                        : `${total} de ${medidaCm(d.pagina.ancho, d.pagina.alto)}`,
                   },
                   { etiqueta: 'Armado', valor: f.armado },
                 ]}
               />
+              {f.enPrueba && <p className="mt-3 bg-rosa px-2.5 py-2 text-[13px] text-rosa-texto">{f.enPrueba}</p>}
               <Boton
                 variante="principal"
                 className="mt-4"

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { pliegosDeLectura, type Pliego } from '../core/lectura'
+import { imprimeDorso } from '../pdf/plan'
 import { diagramaDe, useProyecto, type Proyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { Boton, Titulo } from './comunes'
-import { PaginaSvg } from './PaginaSvg'
+import { PaginaSvg, tramoVista } from './PaginaSvg'
 
 type Giro = 'adelante' | 'atras' | null
 
@@ -20,7 +21,8 @@ export function PasoOjear() {
   const d = diagramaDe(proyecto)
   const pw = d.pagina.ancho
   const ph = d.pagina.alto
-  const pliegos = pliegosDeLectura(total)
+  const lectura = formato.lectura ? formato.lectura(total) : pliegosDeLectura(total).map((paginas) => ({ paginas, disposicion: 'horizontal' as const }))
+  const pliegos: Pliego[] = lectura.map((x) => x.paginas)
   const [i, setI] = useState(0)
   const [giro, setGiro] = useState<Giro>(null)
   const actual = pliegos[Math.min(i, pliegos.length - 1)]
@@ -33,7 +35,9 @@ export function PasoOjear() {
     if (giro) return
     const destino = i + (dir === 'adelante' ? 1 : -1)
     if (destino < 0 || destino >= pliegos.length) return
-    if (sinMovimiento) setI(destino)
+    // La hoja gira solo entre pliegos lado a lado; los de arriba/abajo (serpentina) cambian directo.
+    const lado = (k: number) => lectura[k].disposicion === 'horizontal'
+    if (sinMovimiento || !lado(i) || !lado(destino)) setI(destino)
     else setGiro(dir)
   }
 
@@ -91,6 +95,9 @@ export function PasoOjear() {
     return `Págs. ${(a ?? 0) + 1} y ${(b ?? 0) + 1}`
   }
   const paginaParaEditar = actual[1] ?? actual[0] ?? 0
+  const vertical = lectura[Math.min(i, lectura.length - 1)]?.disposicion === 'vertical'
+
+  if (formato.vista === 'tira') return <OjearTira proyecto={proyecto} pw={pw} ph={ph} />
 
   return (
     <section>
@@ -105,7 +112,8 @@ export function PasoOjear() {
 
       <div
         className="relative mx-auto max-w-[640px] cursor-pointer touch-pan-y select-none"
-        style={{ aspectRatio: `${(2 * pw) / ph}`, perspective: '2200px' }}
+        style={{ aspectRatio: vertical ? `${pw / (2 * ph)}` : `${(2 * pw) / ph}`, perspective: '2200px', // Un pliego de arriba/abajo es muy alto: se limita para que entre entero en la pantalla.
+          maxWidth: vertical ? `calc(32dvh * ${(pw / ph).toFixed(3)})` : undefined }}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => (inicio.current = null)}
@@ -114,8 +122,8 @@ export function PasoOjear() {
         role="group"
         aria-label={`Revista abierta en ${nombre(actual)}`}
       >
-        <Cara proyecto={proyecto} pagina={base[0]} lado="izq" pw={pw} ph={ph} />
-        <Cara proyecto={proyecto} pagina={base[1]} lado="der" pw={pw} ph={ph} />
+        <Cara proyecto={proyecto} pagina={base[0]} lado={vertical ? 'arriba' : 'izq'} pw={pw} ph={ph} />
+        <Cara proyecto={proyecto} pagina={base[1]} lado={vertical ? 'abajo' : 'der'} pw={pw} ph={ph} />
         {hoja && (
           <div
             key={`${i}-${giro}`}
@@ -131,7 +139,12 @@ export function PasoOjear() {
           </div>
         )}
         {/* El lomo: una línea finita en el medio, solo si hay páginas de los dos lados. */}
-        {base[0] !== null && base[1] !== null && <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-black/15" />}
+        {base[0] !== null && base[1] !== null &&
+          (vertical ? (
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-black/15" />
+          ) : (
+            <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-black/15" />
+          ))}
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
@@ -151,11 +164,11 @@ export function PasoOjear() {
             onClick={() => !giro && setI(j)}
             aria-current={j === i}
             aria-label={nombre(p)}
-            className={`flex shrink-0 border ${j === i ? 'border-coral outline outline-coral' : 'border-linea'}`}
+            className={`flex shrink-0 self-start border ${lectura[j].disposicion === 'vertical' ? 'flex-col' : ''} ${j === i ? 'border-coral outline outline-coral' : 'border-linea'}`}
           >
             {p.map((pg, k) => (
-              <div key={k} className="w-7" style={{ aspectRatio: `${pw / ph}` }}>
-                {pg !== null && <PaginaSvg pagina={proyecto.paginas[pg]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} />}
+              <div key={k} className={lectura[j].disposicion === 'vertical' ? 'w-5' : 'w-7'} style={{ aspectRatio: `${pw / ph}` }}>
+                {pg !== null && <PaginaSvg pagina={proyecto.paginas[pg]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} tramo={tramoVista(proyecto, pg)} />}
               </div>
             ))}
           </button>
@@ -180,8 +193,9 @@ export function PasoOjear() {
 }
 
 /** Una página de la revista abierta. Sin página (antes de la tapa o después de la contratapa) no se dibuja nada. */
-function Cara({ proyecto, pagina, lado, pw, ph, llena, dorso }: { proyecto: Proyecto; pagina: number | null; lado: 'izq' | 'der'; pw: number; ph: number; llena?: boolean; dorso?: boolean }) {
-  const posicion = llena ? 'inset-0' : lado === 'izq' ? 'left-0 top-0 h-full w-1/2' : 'left-1/2 top-0 h-full w-1/2'
+function Cara({ proyecto, pagina, lado, pw, ph, llena, dorso }: { proyecto: Proyecto; pagina: number | null; lado: 'izq' | 'der' | 'arriba' | 'abajo'; pw: number; ph: number; llena?: boolean; dorso?: boolean }) {
+  const posiciones = { izq: 'left-0 top-0 h-full w-1/2', der: 'left-1/2 top-0 h-full w-1/2', arriba: 'left-0 top-0 h-1/2 w-full', abajo: 'left-0 top-1/2 h-1/2 w-full' }
+  const posicion = llena ? 'inset-0' : posiciones[lado]
   return (
     <div
       className={`absolute ${posicion}`}
@@ -189,9 +203,48 @@ function Cara({ proyecto, pagina, lado, pw, ph, llena, dorso }: { proyecto: Proy
     >
       {pagina !== null && (
         <div className="h-full w-full overflow-hidden border border-linea bg-white">
-          <PaginaSvg pagina={proyecto.paginas[pagina]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} className="h-full" />
+          <PaginaSvg pagina={proyecto.paginas[pagina]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} tramo={tramoVista(proyecto, pagina)} className="h-full" />
         </div>
       )}
     </div>
+  )
+}
+
+/** Acordeón panorámico: se lee desplegado de corrido. El dorso, abajo, solo si tiene algo. */
+function OjearTira({ proyecto, pw, ph }: { proyecto: Proyecto; pw: number; ph: number }) {
+  const { irA, activarPagina } = useProyecto()
+  const d = diagramaDe(proyecto)
+  const conDorso = imprimeDorso(proyecto)
+  const tiras = d.caras.filter((c) => c.lado === 'frente' || conDorso).map((c) => ({ lado: c.lado, paginas: [...c.lugares].sort((a, b) => a.rect.x - b.rect.x).map((l) => l.pagina) }))
+  return (
+    <section>
+      <Titulo detalle="Así se ve desplegado. Tocá un panel para editarlo.">Ojealo antes de imprimir</Titulo>
+      {tiras.map((t) => (
+        <figure key={t.lado} className="mb-6">
+          <figcaption className="versalitas mb-2 text-[11px] text-tinta-2">{t.lado === 'frente' ? 'Frente' : 'Dorso (dado vuelta)'}</figcaption>
+          <div className="flex border border-linea bg-white">
+            {t.paginas.map((pg) => (
+              <button
+                key={pg}
+                type="button"
+                className="flex-1 border-r border-black/10 last:border-r-0"
+                style={{ aspectRatio: `${pw / ph}` }}
+                onClick={() => {
+                  activarPagina(pg)
+                  irA(3)
+                }}
+                aria-label={`Editar ${pg + 1}`}
+              >
+                <PaginaSvg pagina={proyecto.paginas[pg]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} tramo={tramoVista(proyecto, pg)} />
+              </button>
+            ))}
+          </div>
+        </figure>
+      ))}
+      {!conDorso && <p className="mb-6 text-[13px] text-tinta-2">El dorso está vacío: se imprime de un solo lado. Si querés usarlo, poné fotos o texto en los paneles Dorso 1 a 6.</p>}
+      <Boton variante="principal" onClick={() => irA(5)}>
+        Seguir: imprimir
+      </Boton>
+    </section>
   )
 }

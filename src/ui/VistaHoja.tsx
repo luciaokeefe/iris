@@ -1,6 +1,6 @@
 import type { Diagrama } from '../core/geometria'
 import type { Proyecto } from '../estado/proyecto'
-import { ContenidoPagina } from './PaginaSvg'
+import { ContenidoPagina, tramoVista } from './PaginaSvg'
 
 interface Props {
   diagrama: Diagrama
@@ -23,7 +23,7 @@ export function VistaHoja({ diagrama: d, proyecto, cara = 0, className = '' }: P
           <g key={l.pagina} transform={l.rotacion === 180 ? `rotate(180 ${cx} ${cy})` : undefined}>
             {pagina && proyecto ? (
               <svg x={l.rect.x} y={l.rect.y} width={l.rect.w} height={l.rect.h} viewBox={`0 0 ${l.rect.w} ${l.rect.h}`} overflow="hidden">
-                <ContenidoPagina pagina={pagina} fotos={proyecto.fotos} ancho={l.rect.w} alto={l.rect.h} guias={false} />
+                <ContenidoPagina pagina={pagina} fotos={proyecto.fotos} ancho={l.rect.w} alto={l.rect.h} guias={false} tramo={tramoVista(proyecto, l.pagina)} />
               </svg>
             ) : (
               <>

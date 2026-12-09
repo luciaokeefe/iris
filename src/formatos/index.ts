@@ -6,7 +6,13 @@ import type { Formato } from '../core/tipos'
  */
 const modulos = import.meta.glob<{ default: Formato }>(['./*.ts', '!./index.ts', '!./*.test.ts'], { eager: true })
 
-export const FORMATOS: Formato[] = Object.values(modulos).map((m) => m.default)
+// Orden en el que se muestran; los formatos nuevos que no estén en la lista van al final.
+const ORDEN = ['fanzine-8', 'libro-a5', 'libro-a6', 'acordeon-serpentina', 'acordeon-6']
+const lugar = (id: string) => (ORDEN.includes(id) ? ORDEN.indexOf(id) : ORDEN.length)
+
+export const FORMATOS: Formato[] = Object.values(modulos)
+  .map((m) => m.default)
+  .sort((a, b) => lugar(a.id) - lugar(b.id))
 
 export function buscarFormato(id: string): Formato {
   const f = FORMATOS.find((x) => x.id === id)
@@ -15,7 +21,4 @@ export function buscarFormato(id: string): Formato {
 }
 
 /** Formatos del plan que todavía no están hechos, para mostrarlos como "próximamente". */
-export const PROXIMAMENTE = [
-  { nombre: 'Acordeón serpentina', resumen: '16 páginas · 3 cortes' },
-  { nombre: 'Acordeón de 6 tiras', resumen: 'Panorama · 5 dobleces' },
-]
+export const PROXIMAMENTE: { nombre: string; resumen: string }[] = []

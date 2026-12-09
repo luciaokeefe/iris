@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE }
 import { ubicarMarco, type Pagina } from '../core/pagina'
 import { moverAjuste, normalizarAjuste, type Ajuste } from '../core/recorte'
 import type { Foto, Seleccion } from '../estado/proyecto'
-import { PaginaSvg } from './PaginaSvg'
+import { PaginaSvg, type TramoVista } from './PaginaSvg'
 
 interface Props {
   pagina: Pagina
@@ -18,6 +18,8 @@ interface Props {
   alBorrarTexto: (textoId: string) => void
   /** Marco donde se va a soltar una foto que se está arrastrando. */
   resaltado?: string | null
+  /** Si la página es parte de una panorámica. Su "marco" se llama `pano:<id>` y ocupa toda la página. */
+  tramo?: TramoVista | null
 }
 
 type Gesto =
@@ -31,16 +33,29 @@ const limitar = (v: number) => Math.min(100, Math.max(0, v))
  * La página en grande, para tocarla: un toque elige un marco o un texto, arrastrar mueve la foto
  * (o el texto) y pellizcar con dos dedos hace zoom en la foto elegida.
  */
-export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccionar, alAjustarFoto, alMoverTexto, alQuitarFoto, alBorrarTexto, resaltado }: Props) {
+export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccionar, alAjustarFoto, alMoverTexto, alQuitarFoto, alBorrarTexto, resaltado, tramo = null }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const punteros = useRef(new Map<number, { x: number; y: number }>())
   const gesto = useRef<Gesto>(null)
   const pellizco = useRef<{ distancia: number; zoom: number } | null>(null)
   const actual = useRef(pagina)
   actual.current = pagina
+  const tramoActual = useRef(tramo)
+  tramoActual.current = tramo
+
+  /** La foto que se mueve con un marco (o con la panorámica entera), y el tamaño de ese marco en mm. */
+  function objetivo(marcoId: string): { foto: Foto; ajuste: Ajuste; w: number; h: number } | null {
+    const t = tramoActual.current
+    if (marcoId.startsWith('pano:')) return t?.foto ? { foto: t.foto, ajuste: t.ajuste, w: t.cantidad * ancho, h: alto } : null
+    const m = actual.current.marcos.find((x) => x.id === marcoId)
+    const foto = m?.fotoId ? fotos.find((f) => f.id === m.fotoId) : undefined
+    if (!m || !foto) return null
+    const u = ubicarMarco(m, ancho, alto)
+    return { foto, ajuste: m.ajuste, w: u.rect.w, h: u.rect.h }
+  }
 
   const mmPorPx = () => ancho / (svg.current?.clientWidth || 1)
-  const marcoSel = seleccion?.tipo === 'marco' ? pagina.marcos.find((m) => m.id === seleccion.id) : undefined
+  const marcoSelId = seleccion?.tipo === 'marco' ? seleccion.id : undefined
 
   function onPointerDown(e: PE<SVGSVGElement>) {
     const x = (e.target as Element).closest('[data-quitar-foto],[data-borrar-texto]')
@@ -54,10 +69,11 @@ export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccio
     e.currentTarget.setPointerCapture(e.pointerId)
     punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (punteros.current.size === 2) {
-      const m = marcoSel ?? pagina.marcos[0]
-      if (m) {
-        gesto.current = { tipo: 'foto', marcoId: m.id }
-        pellizco.current = { distancia: distancia(), zoom: m.ajuste.zoom }
+      const id = marcoSelId ?? (tramo ? `pano:${tramo.id}` : pagina.marcos[0]?.id)
+      const o = id ? objetivo(id) : null
+      if (id && o) {
+        gesto.current = { tipo: 'foto', marcoId: id }
+        pellizco.current = { distancia: distancia(), zoom: o.ajuste.zoom }
       }
       return
     }
@@ -94,15 +110,13 @@ export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccio
       alMoverTexto(g.textoId, x, y)
       return
     }
-    const m = actual.current.marcos.find((x) => x.id === g.marcoId)
-    const foto = m?.fotoId ? fotos.find((f) => f.id === m.fotoId) : undefined
-    if (!m || !foto) return
+    const o = objetivo(g.marcoId)
+    if (!o) return
     if (punteros.current.size >= 2 && pellizco.current) {
-      alAjustarFoto(m.id, normalizarAjuste({ zoom: (pellizco.current.zoom * distancia()) / pellizco.current.distancia }, m.ajuste))
+      alAjustarFoto(g.marcoId, normalizarAjuste({ zoom: (pellizco.current.zoom * distancia()) / pellizco.current.distancia }, o.ajuste))
     } else if (punteros.current.size === 1) {
-      const u = ubicarMarco(m, ancho, alto)
       const k = mmPorPx()
-      alAjustarFoto(m.id, moverAjuste({ w: foto.ancho, h: foto.alto }, { w: u.rect.w / k, h: u.rect.h / k }, m.ajuste, e.clientX - previo.x, e.clientY - previo.y))
+      alAjustarFoto(g.marcoId, moverAjuste({ w: o.foto.ancho, h: o.foto.alto }, { w: o.w / k, h: o.h / k }, o.ajuste, e.clientX - previo.x, e.clientY - previo.y))
     }
   }
 
@@ -113,16 +127,19 @@ export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccio
   }
 
   // En la compu: pellizcar el trackpad (o Ctrl + rueda) hace zoom en la foto elegida.
-  const seleccionRef = useRef(marcoSel)
-  seleccionRef.current = marcoSel
+  const seleccionRef = useRef(marcoSelId)
+  seleccionRef.current = marcoSelId
+  const objetivoRef = useRef(objetivo)
+  objetivoRef.current = objetivo
   useEffect(() => {
     const el = svg.current
     if (!el) return
     const rueda = (e: WheelEvent) => {
-      const m = seleccionRef.current
-      if (!e.ctrlKey || !m) return
+      const id = seleccionRef.current
+      const o = id ? objetivoRef.current(id) : null
+      if (!e.ctrlKey || !id || !o) return
       e.preventDefault()
-      alAjustarFoto(m.id, normalizarAjuste({ zoom: m.ajuste.zoom * Math.exp(-e.deltaY / 100) }, m.ajuste))
+      alAjustarFoto(id, normalizarAjuste({ zoom: o.ajuste.zoom * Math.exp(-e.deltaY / 100) }, o.ajuste))
     }
     el.addEventListener('wheel', rueda, { passive: false })
     return () => el.removeEventListener('wheel', rueda)
@@ -137,20 +154,21 @@ export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccio
       alto={alto}
       ayudas
       resaltado={resaltado}
+      tramo={tramo}
       data-editor
       className="touch-none cursor-grab border border-linea active:cursor-grabbing"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      extra={<MarcaSeleccion svg={svg} pagina={pagina} ancho={ancho} alto={alto} seleccion={seleccion} />}
+      extra={<MarcaSeleccion svg={svg} pagina={pagina} ancho={ancho} alto={alto} seleccion={seleccion} tramo={tramo} />}
       aria-label="Página para editar"
     />
   )
 }
 
 /** Recuadro coral alrededor de lo que está elegido. */
-function MarcaSeleccion({ svg, pagina, ancho, alto, seleccion }: { svg: React.RefObject<SVGSVGElement | null>; pagina: Pagina; ancho: number; alto: number; seleccion: Seleccion }) {
+function MarcaSeleccion({ svg, pagina, ancho, alto, seleccion, tramo }: { svg: React.RefObject<SVGSVGElement | null>; pagina: Pagina; ancho: number; alto: number; seleccion: Seleccion; tramo: TramoVista | null }) {
   const [caja, setCaja] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const grosor = Math.min(ancho, alto) * 0.012
 
@@ -163,6 +181,14 @@ function MarcaSeleccion({ svg, pagina, ancho, alto, seleccion }: { svg: React.Re
   }, [svg, seleccion, pagina])
 
   const radio = Math.min(ancho, alto) * 0.055
+  if (seleccion?.tipo === 'marco' && tramo && seleccion.id === `pano:${tramo.id}`) {
+    return (
+      <>
+        <rect x={grosor / 2} y={grosor / 2} width={ancho - grosor} height={alto - grosor} fill="none" stroke="var(--coral)" strokeWidth={grosor} pointerEvents="none" />
+        {tramo.foto && <BotonX x={ancho - radio * 1.3} y={radio * 1.3} radio={radio} atributo={{ 'data-quitar-foto': seleccion.id }} etiqueta="Sacar la foto de la panorámica" />}
+      </>
+    )
+  }
   if (seleccion?.tipo === 'marco') {
     const m = pagina.marcos.find((x) => x.id === seleccion.id)
     if (!m) return null

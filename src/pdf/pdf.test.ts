@@ -26,6 +26,7 @@ const proyecto = (cambios: Partial<Proyecto['impresion']> = {}, paginas?: Pagina
   fotos: [foto],
   impresion: { donde: 'casa', hoja: 'A4', copias: 10, color: true, marcarDobleces: false, ...cambios },
   encuadernacion: { hojasPorCuadernillo: 0, corrimiento: false },
+  panoramas: [],
   creado: 0,
   modificado: 0,
 })
@@ -154,6 +155,42 @@ describe('libros en el PDF', () => {
     expect(nota).toContain('(10 hojas)')
     const c = creditos(libro(40, 4)).find((x) => x.etiqueta === 'Cuadernillos')!
     expect(c.valor).toBe('3 cuadernillos: 4 + 4 + 2 hojas')
+  })
+})
+
+describe('acordeones en el PDF', () => {
+  it('serpentina: una hoja doble faz (2 caras)', () => {
+    const p = { ...proyecto({}, Array.from({ length: 16 }, conFoto)), formatoId: 'acordeon-serpentina' }
+    expect(planificar(p).caras.map((c) => c.lado)).toEqual(['frente', 'dorso'])
+    expect(notaParaImprenta(p)).toContain('doble faz, volteando por el borde corto')
+  })
+
+  it('6 tiras: sin nada en el dorso sale a una sola cara; con algo, doble faz', () => {
+    const paginas = Array.from({ length: 12 }, (_, i) => (i < 6 ? conFoto() : nuevaPagina()))
+    const sinDorso = { ...proyecto({}, paginas), formatoId: 'acordeon-6' }
+    expect(planificar(sinDorso).caras).toHaveLength(1)
+    expect(notaParaImprenta(sinDorso)).toContain('de un solo lado')
+    const conDorso = { ...sinDorso, paginas: paginas.map((pg, i) => (i === 8 ? conFoto() : pg)) }
+    expect(planificar(conDorso).caras).toHaveLength(2)
+    expect(notaParaImprenta(conDorso)).toContain('doble faz')
+  })
+
+  it('panorámica: cada panel lleva su parte de la foto, en orden y a sangre en imprenta', () => {
+    const paginas = Array.from({ length: 12 }, () => nuevaPagina())
+    const p: Proyecto = {
+      ...proyecto({ donde: 'imprenta' }, paginas),
+      formatoId: 'acordeon-6',
+      fotos: [{ id: 'pan', nombre: 'p.jpg', ancho: 9000, alto: 3000 }],
+      panoramas: [{ id: 'x', desde: 1, cantidad: 3, fotoId: 'pan', ajuste: { x: 50, y: 50, zoom: 1 } }],
+    }
+    const partes = fotosDelPlan(planificar(p)).filter((f) => f.marcoId === 'pano:x').sort((a, b) => a.pagina - b.pagina)
+    expect(partes.map((f) => f.pagina)).toEqual([1, 2, 3])
+    // Pegadas en la hoja y en la foto.
+    expect(partes[1].destino.x).toBeCloseTo(partes[0].destino.x + partes[0].destino.w)
+    expect(partes[1].recorte.sx).toBeCloseTo(partes[0].recorte.sx + partes[0].recorte.sw)
+    // Arriba y abajo llevan sangrado (los paneles tocan los bordes de la hoja).
+    const lugar = planificar(p).diagrama.caras[0].lugares.find((l) => l.pagina === 2)!
+    expect(partes[1].destino.y).toBeCloseTo(lugar.rect.y - 3)
   })
 })
 

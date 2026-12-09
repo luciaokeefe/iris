@@ -85,7 +85,7 @@ export default function App() {
         </nav>
 
         {aviso && (
-          <div role="status" className="mb-5 flex items-start gap-3 bg-rosa px-3 py-2.5 text-[14px] text-tinta">
+          <div role="status" className="mb-5 flex items-start gap-3 bg-rosa px-3 py-2.5 text-[14px] text-rosa-texto">
             <p className="flex-1">{aviso}</p>
             <button type="button" onClick={cerrarAviso} aria-label="Cerrar aviso" className="px-1 text-[16px] leading-none">
               ×

@@ -7,6 +7,7 @@
   --rosa: #e7b2ad;
   --coral: #ef645e;
   --coral-texto: #ffffff;
+  --rosa-texto: #231f1e;
   --tinta: #231f1e;
   --tinta-2: #6e5f5c;
   --linea: #dcc7c4;
@@ -20,6 +21,7 @@
     --rosa: #c99590;
     --coral: #f06a63;
     --coral-texto: #1e1a19;
+    --rosa-texto: #1e1a19;
     --tinta: #f2e3e1;
     --tinta-2: #b9a6a3;
     --linea: #3a3230;
@@ -33,6 +35,7 @@
   --color-rosa: var(--rosa);
   --color-coral: var(--coral);
   --color-coral-texto: var(--coral-texto);
+  --color-rosa-texto: var(--rosa-texto);
   --color-tinta: var(--tinta);
   --color-tinta-2: var(--tinta-2);
   --color-linea: var(--linea);

@@ -69,9 +69,9 @@ export function dibujarMarcas(page: PDFPage, d: Diagrama, op: OpcionesMarcas) {
       if (Math.min(l.x1, l.x2) <= area.x + 1e-6) linea(area.x - lejos, l.y1, area.x - lejos - largo, l.y1, color, dash)
       if (Math.max(l.x1, l.x2) >= area.x + area.w - 1e-6)
         linea(area.x + area.w + lejos, l.y1, area.x + area.w + lejos + largo, l.y1, color, dash)
-      // Un corte que no llega a ningún borde (como el del fanzine de 8) se marca encima, finito.
-      if (l.tipo === 'corte' && Math.min(l.x1, l.x2) > area.x + 1e-6 && Math.max(l.x1, l.x2) < area.x + area.w - 1e-6)
-        linea(l.x1, l.y1, l.x2, l.y2, CORAL)
     }
+    // Los cortes también van encima, finitos: así se ve hasta dónde llega cada uno (en el fanzine de 8 y
+    // en la serpentina hay cortes que llegan solo hasta la mitad).
+    if (l.tipo === 'corte') linea(l.x1, l.y1, l.x2, l.y2, CORAL)
   }
 }
