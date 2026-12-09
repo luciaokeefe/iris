@@ -3,7 +3,7 @@ import { pliegosDeLectura, type Pliego } from '../core/lectura'
 import { diagramaDe, useProyecto, type Proyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { Boton, Titulo } from './comunes'
-import { PaginaSvg } from './PaginaSvg'
+import { PaginaSvg, tramoVista } from './PaginaSvg'
 
 type Giro = 'adelante' | 'atras' | null
 
@@ -155,7 +155,7 @@ export function PasoOjear() {
           >
             {p.map((pg, k) => (
               <div key={k} className="w-7" style={{ aspectRatio: `${pw / ph}` }}>
-                {pg !== null && <PaginaSvg pagina={proyecto.paginas[pg]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} />}
+                {pg !== null && <PaginaSvg pagina={proyecto.paginas[pg]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} tramo={tramoVista(proyecto, pg)} />}
               </div>
             ))}
           </button>
@@ -189,7 +189,7 @@ function Cara({ proyecto, pagina, lado, pw, ph, llena, dorso }: { proyecto: Proy
     >
       {pagina !== null && (
         <div className="h-full w-full overflow-hidden border border-linea bg-white">
-          <PaginaSvg pagina={proyecto.paginas[pagina]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} className="h-full" />
+          <PaginaSvg pagina={proyecto.paginas[pagina]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} tramo={tramoVista(proyecto, pagina)} className="h-full" />
         </div>
       )}
     </div>

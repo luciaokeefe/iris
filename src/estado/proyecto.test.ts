@@ -127,3 +127,39 @@ describe('borrar fotos cargadas', () => {
     expect(estado().proyecto.paginas[3].marcos[0].fotoId).toBe('a')
   })
 })
+
+describe('foto a doble página', () => {
+  const foto = { id: 'a', nombre: 'a', ancho: 4000, alto: 2000 }
+
+  it('une la página con la de enfrente y toma la foto que ya había', () => {
+    estado().agregarFotos([foto])
+    estado().asignarFoto(3, 'a')
+    estado().crearDoblePagina(4)
+    const d = estado().proyecto.panoramas[0]
+    expect(d).toMatchObject({ desde: 3, cantidad: 2, fotoId: 'a' })
+  })
+
+  it('la tapa y la contratapa no tienen página enfrentada', () => {
+    estado().crearDoblePagina(0)
+    estado().crearDoblePagina(7)
+    expect(estado().proyecto.panoramas).toHaveLength(0)
+  })
+
+  it('si se mueve una página del medio, la doble página se deshace', () => {
+    estado().crearDoblePagina(3)
+    vi.advanceTimersByTime(2000)
+    estado().moverPagina(4, 1)
+    expect(estado().proyecto.panoramas).toHaveLength(0)
+  })
+
+  it('al pasar a un libro con más páginas se mantiene; al borrar la foto cargada queda vacía', () => {
+    estado().agregarFotos([foto])
+    estado().crearDoblePagina(1)
+    estado().elegirFormato('libro-a5')
+    estado().cambiarCantidad(4)
+    expect(estado().proyecto.panoramas).toHaveLength(1)
+    vi.advanceTimersByTime(2000)
+    estado().borrarFotoCargada('a')
+    expect(estado().proyecto.panoramas[0].fotoId).toBeNull()
+  })
+})

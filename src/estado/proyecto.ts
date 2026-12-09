@@ -11,6 +11,7 @@ import {
   type Texto,
 } from '../core/pagina'
 import { GROSOR_HOJA_MM } from '../core/cuadernillos'
+import { dobleValida, izquierdaEnfrentada, type Panorama } from '../core/panorama'
 import { diagramar, type Diagrama } from '../core/geometria'
 import { paginaVacia } from '../core/pagina'
 import { AJUSTE_INICIAL, normalizarAjuste, type Ajuste } from '../core/recorte'
@@ -50,6 +51,8 @@ export interface Proyecto {
   fotos: Foto[]
   impresion: Impresion
   encuadernacion: Encuadernacion
+  /** Fotos a doble página: una foto repartida entre las dos páginas que se ven juntas al abrir. */
+  panoramas: Panorama[]
   creado: number
   modificado: number
 }
@@ -68,6 +71,7 @@ export function proyectoNuevo(formatoId = 'fanzine-8'): Proyecto {
     fotos: [],
     impresion: { donde: 'casa', hoja: 'A4', copias: 1, color: true, marcarDobleces: false },
     encuadernacion: { hojasPorCuadernillo: 0, corrimiento: false },
+    panoramas: [],
     creado: ahora,
     modificado: ahora,
   }
@@ -93,6 +97,11 @@ interface Estado {
   asignarFoto(pagina: number, fotoId: string | null, marcoId?: string): void
   /** Saca la foto de la lista de fotos cargadas y deja vacíos los marcos que la usaban. */
   borrarFotoCargada(fotoId: string): void
+  /** Une la página con la de enfrente en una foto a doble página. */
+  crearDoblePagina(pagina: number): void
+  quitarDoblePagina(id: string): void
+  ajustarDoblePagina(id: string, cambio: Partial<Ajuste>): void
+  fotoDoblePagina(id: string, fotoId: string | null): void
   moverPagina(desde: number, hasta: number): void
   ajustarFoto(pagina: number, marcoId: string, cambio: Partial<Ajuste>): void
   cambiarMarco(pagina: number, marcoId: string, cambio: Partial<Omit<Marco, 'id' | 'ajuste'>>): void
@@ -151,7 +160,10 @@ export const useProyecto = create<Estado>((set, get) => {
       const agrupar = clave === ultimo.clave && ahora - ultimo.cuando < AGRUPAR_MS
       ultimo = { clave, cuando: ahora }
       const historial = agrupar ? s.historial : [...s.historial, s.proyecto].slice(-LIMITE_HISTORIAL)
-      return { proyecto: { ...f(s.proyecto), modificado: ahora }, historial, futuro: [] }
+      const nuevo = f(s.proyecto)
+      // Las fotos a doble página que ya no caen en un par enfrentado (por ejemplo, al cambiar de formato) se deshacen.
+      const panoramas = (nuevo.panoramas ?? []).filter((x) => dobleValida(x, nuevo.paginas.length))
+      return { proyecto: { ...nuevo, panoramas, modificado: ahora }, historial, futuro: [] }
     })
 
   const enPagina = (i: number, f: (p: Pagina) => Pagina) => (p: Proyecto) => ({
@@ -239,7 +251,7 @@ export const useProyecto = create<Estado>((set, get) => {
         if (!formato.paginasVariables) return p
         const r = completarPaginas(p.paginas.filter((_, j) => j !== i), formato)
         agregadas = r.agregadas
-        return { ...p, paginas: r.paginas }
+        return { ...p, paginas: r.paginas, panoramas: p.panoramas.filter((x) => x.desde + 1 < i) }
       })
       set({ seleccion: null, paginaActiva: Math.min(i, get().proyecto.paginas.length - 1) })
       if (agregadas) set({ aviso: 'Agregué una página en blanco antes de la contratapa para mantener un múltiplo de 4.' })
@@ -248,8 +260,23 @@ export const useProyecto = create<Estado>((set, get) => {
       cambiar(`borrar-foto-${fotoId}`, (p) => ({
         ...p,
         fotos: p.fotos.filter((f) => f.id !== fotoId),
+        panoramas: p.panoramas.map((x) => (x.fotoId === fotoId ? { ...x, fotoId: null } : x)),
         paginas: p.paginas.map((pg) => ({ ...pg, marcos: pg.marcos.map((m) => (m.fotoId === fotoId ? { ...m, fotoId: null, ajuste: { ...AJUSTE_INICIAL } } : m)) })),
       })),
+    crearDoblePagina: (pagina) =>
+      cambiar(`doble-${Date.now()}`, (p) => {
+        const desde = izquierdaEnfrentada(p.paginas.length, pagina)
+        if (desde === null) return p
+        // La foto es la primera que haya en cualquiera de las dos páginas.
+        const fotoId = p.paginas.slice(desde, desde + 2).flatMap((pg) => pg.marcos.map((m) => m.fotoId)).find((f) => f) ?? null
+        const otras = p.panoramas.filter((x) => x.desde !== desde)
+        return { ...p, panoramas: [...otras, { id: crypto.randomUUID(), desde, cantidad: 2, fotoId, ajuste: { ...AJUSTE_INICIAL } }] }
+      }),
+    quitarDoblePagina: (id) => cambiar(`doble-quitar-${id}`, (p) => ({ ...p, panoramas: p.panoramas.filter((x) => x.id !== id) })),
+    ajustarDoblePagina: (id, cambio) =>
+      cambiar(`doble-ajuste-${id}`, (p) => ({ ...p, panoramas: p.panoramas.map((x) => (x.id === id ? { ...x, ajuste: normalizarAjuste(cambio, x.ajuste) } : x)) })),
+    fotoDoblePagina: (id, fotoId) =>
+      cambiar(`doble-foto-${Date.now()}`, (p) => ({ ...p, panoramas: p.panoramas.map((x) => (x.id === id ? { ...x, fotoId, ajuste: { ...AJUSTE_INICIAL } } : x)) })),
     asignarFoto: (i, fotoId, marcoId) =>
       cambiar(`asignar-${Date.now()}`, (p) =>
         enPagina(i, (pg) => {
@@ -263,7 +290,9 @@ export const useProyecto = create<Estado>((set, get) => {
         const paginas = [...p.paginas]
         const [movida] = paginas.splice(desde, 1)
         paginas.splice(hasta, 0, movida)
-        return { ...p, paginas }
+        // Las páginas entre desde y hasta se corren: las fotos a doble página de ese tramo se deshacen.
+        const [a, b] = [Math.min(desde, hasta), Math.max(desde, hasta)]
+        return { ...p, paginas, panoramas: p.panoramas.filter((x) => x.desde + 1 < a || x.desde > b) }
       })
       if (get().paginaActiva === desde) set({ paginaActiva: hasta })
     },
@@ -318,6 +347,7 @@ export function migrarProyecto(p: Proyecto): Proyecto {
     ...p,
     paginas: p.paginas.map(migrarPagina),
     encuadernacion: p.encuadernacion ?? { hojasPorCuadernillo: 0, corrimiento: false },
+    panoramas: (p.panoramas ?? []).filter((x) => dobleValida(x, p.paginas.length)),
   }
 }
 

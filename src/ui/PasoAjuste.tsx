@@ -2,13 +2,14 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSe
 import { useCallback, useEffect, useState } from 'react'
 import { FUENTES } from '../core/fuentes'
 import { MARGEN_MAX, PLANTILLAS, ubicarMarco, type Alineacion, type Forma, type Marco, type PlantillaId, type Texto } from '../core/pagina'
+import { izquierdaEnfrentada, recorteDeTramo } from '../core/panorama'
 import { AJUSTE_INICIAL, ZOOM_MAX, calcularRecorte, dpiEfectivo, type Ajuste } from '../core/recorte'
 import { diagramaDe, fotoPorId, useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { confirmarBorrado, FotoDeBandeja, Miniatura, puntero, Tacho } from './Bandeja'
 import { Boton, Titulo, useUrlFoto } from './comunes'
 import { EditorPagina } from './EditorPagina'
-import { PaginaSvg } from './PaginaSvg'
+import { PaginaSvg, tramoVista } from './PaginaSvg'
 
 type Pestana = 'foto' | 'marco' | 'texto' | 'pagina'
 
@@ -72,8 +73,11 @@ export function PasoAjuste() {
   const [elegida, setElegida] = useState<string | null>(null)
   const sensores = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }))
 
+  // Página que es parte de una foto a doble página: su único "marco" es la foto entera (las dos páginas).
+  const tramo = tramoVista(proyecto, i)
+  const idDoble = tramo ? `pano:${tramo.id}` : null
   // Si no hay nada elegido, queda elegido el primer marco de la página.
-  const marco = (seleccion?.tipo === 'marco' && pagina.marcos.find((m) => m.id === seleccion.id)) || (seleccion ? undefined : pagina.marcos[0])
+  const marco = tramo ? undefined : (seleccion?.tipo === 'marco' && pagina.marcos.find((m) => m.id === seleccion.id)) || (seleccion ? undefined : pagina.marcos[0])
   const texto = seleccion?.tipo === 'texto' ? pagina.textos.find((t) => t.id === seleccion.id) : undefined
   const foto = marco ? fotoPorId(proyecto, marco.fotoId) : null
 
@@ -88,6 +92,12 @@ export function PasoAjuste() {
 
   /** Poner una foto de "Tus fotos" en la página: en el marco indicado, o en el elegido, o en el primero vacío. */
   function ponerFoto(fotoId: string, marcoId?: string) {
+    if (tramo) {
+      useProyecto.getState().fotoDoblePagina(tramo.id, fotoId)
+      seleccionar({ tipo: 'marco', id: `pano:${tramo.id}` })
+      setElegida(null)
+      return
+    }
     const destino = marcoId ?? (seleccion?.tipo === 'marco' ? seleccion.id : pagina.marcos.find((m) => !m.fotoId)?.id ?? marco?.id)
     asignarFoto(i, fotoId, destino)
     const nuevo = destino ?? useProyecto.getState().proyecto.paginas[i].marcos[0]?.id
@@ -114,11 +124,18 @@ export function PasoAjuste() {
     if (d.editor) ponerFoto(fotoId, d.marcoId)
   }
 
-  const ajustarFoto = useCallback((id: string, a: Ajuste) => useProyecto.getState().ajustarFoto(useProyecto.getState().paginaActiva, id, a), [])
+  const ajustarFoto = useCallback((id: string, a: Ajuste) => {
+    const st = useProyecto.getState()
+    if (id.startsWith('pano:')) st.ajustarDoblePagina(id.slice(5), a)
+    else st.ajustarFoto(st.paginaActiva, id, a)
+  }, [])
   const moverTexto = useCallback((id: string, x: number, y: number) => useProyecto.getState().cambiarTexto(useProyecto.getState().paginaActiva, id, { x, y }), [])
 
   let dpi: number | null = null
-  if (marco && foto) {
+  if (tramo?.foto) {
+    const r = recorteDeTramo({ w: tramo.foto.ancho, h: tramo.foto.alto }, pw, ph, { panorama: { id: tramo.id, desde: 0, cantidad: tramo.cantidad, fotoId: tramo.foto.id, ajuste: tramo.ajuste }, indice: tramo.indice })
+    dpi = dpiEfectivo(r, { w: pw, h: ph })
+  } else if (marco && foto) {
     const r = ubicarMarco(marco, pw, ph).rect
     dpi = dpiEfectivo(calcularRecorte({ w: foto.ancho, h: foto.alto }, { w: r.w, h: r.h }, marco.ajuste), { w: r.w, h: r.h })
   }
@@ -131,7 +148,7 @@ export function PasoAjuste() {
         {proyecto.paginas.map((p, j) => (
           <button key={p.id} type="button" onClick={() => activarPagina(j)} className="w-12 shrink-0 text-left" aria-pressed={j === i} aria-label={formato.nombrePagina(j, total)}>
             <div className={`border ${j === i ? 'border-coral outline outline-coral' : 'border-linea'}`}>
-              <PaginaSvg pagina={p} fotos={proyecto.fotos} ancho={pw} alto={ph} />
+              <PaginaSvg pagina={p} fotos={proyecto.fotos} ancho={pw} alto={ph} tramo={tramoVista(proyecto, j)} />
             </div>
             <span className={`mt-1 block text-[11px] ${j === i ? 'text-coral' : 'text-tinta-2'}`}>{j + 1}</span>
           </button>
@@ -195,13 +212,14 @@ export function PasoAjuste() {
             fotos={proyecto.fotos}
             ancho={pw}
             alto={ph}
-            seleccion={seleccion ?? (marco ? { tipo: 'marco', id: marco.id } : null)}
+            seleccion={seleccion ?? (idDoble ? { tipo: 'marco', id: idDoble } : marco ? { tipo: 'marco', id: marco.id } : null)}
             alSeleccionar={seleccionar}
             alAjustarFoto={ajustarFoto}
             alMoverTexto={moverTexto}
-            alQuitarFoto={(id) => asignarFoto(i, null, id)}
+            alQuitarFoto={(id) => (id.startsWith('pano:') ? useProyecto.getState().fotoDoblePagina(id.slice(5), null) : asignarFoto(i, null, id))}
             alBorrarTexto={(id) => borrarTexto(i, id)}
             resaltado={resaltado}
+            tramo={tramo}
           />
         </div>
 
@@ -233,16 +251,103 @@ export function PasoAjuste() {
       </div>
 
       <div className="space-y-5 pt-5">
-        {pestana === 'foto' && <PanelFoto pagina={i} marco={marco} tieneFoto={!!foto} />}
-        {pestana === 'marco' && <PanelMarco pagina={i} marco={marco} />}
+        {pestana === 'foto' && (tramo ? <PanelFotoDoble tramo={tramo} /> : <PanelFoto pagina={i} marco={marco} tieneFoto={!!foto} />)}
+        {pestana === 'marco' &&
+          (tramo ? <p className="text-[14px] text-tinta-2">Una foto a doble página va a sangre en las dos páginas. Para separarla, usá la pestaña Página.</p> : <PanelMarco pagina={i} marco={marco} />)}
         {pestana === 'texto' && <PanelTexto pagina={i} texto={texto} textos={pagina.textos} />}
-        {pestana === 'pagina' && <PanelPagina pagina={i} fondo={pagina.fondo} plantilla={pagina.plantilla} proporcion={pw / ph} puedeBorrar={formato.paginasVariables} />}
+        {pestana === 'pagina' && (
+          <>
+            <PanelDoblePagina pagina={i} />
+            {!tramo && <PanelPagina pagina={i} fondo={pagina.fondo} plantilla={pagina.plantilla} proporcion={pw / ph} puedeBorrar={formato.paginasVariables} />}
+          </>
+        )}
       </div>
 
       <Boton variante="principal" className="mt-8" onClick={() => irA(4)}>
         Seguir: ojear
       </Boton>
     </section>
+  )
+}
+
+/** Pestaña Foto de una página que es parte de una foto a doble página: todo se aplica a la foto entera. */
+function PanelFotoDoble({ tramo }: { tramo: NonNullable<ReturnType<typeof tramoVista>> }) {
+  const { ajustarDoblePagina, fotoDoblePagina } = useProyecto()
+  const [cambiando, setCambiando] = useState(false)
+  const a = tramo.ajuste
+  const ajustar = (c: Partial<Ajuste>) => ajustarDoblePagina(tramo.id, c)
+  return (
+    <>
+      <p className="text-[13px] text-tinta-2">
+        Esta es la mitad {tramo.indice === 0 ? 'izquierda' : 'derecha'} de una foto a doble página. Lo que ajustes acá se aplica a la foto entera.
+      </p>
+      <Boton variante="chico" onClick={() => setCambiando(!cambiando)}>
+        {tramo.foto ? 'Cambiar foto' : 'Elegir foto'}
+      </Boton>
+      {cambiando && (
+        <SelectorFoto
+          puedeQuitar={!!tramo.foto}
+          alElegir={(id) => {
+            fotoDoblePagina(tramo.id, id)
+            setCambiando(false)
+          }}
+        />
+      )}
+      {tramo.foto && (
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            {RAPIDOS.map((r) => (
+              <Boton key={r.etiqueta} variante="chico" onClick={() => ajustar(r.cambio)}>
+                {r.etiqueta}
+              </Boton>
+            ))}
+          </div>
+          <Deslizador etiqueta="Horizontal" valor={a.x} min={0} max={100} paso={1} texto={`${Math.round(a.x)}%`} alCambiar={(x) => ajustar({ x })} />
+          <Deslizador etiqueta="Vertical" valor={a.y} min={0} max={100} paso={1} texto={`${Math.round(a.y)}%`} alCambiar={(y) => ajustar({ y })} />
+          <Deslizador etiqueta="Zoom" valor={a.zoom} min={1} max={ZOOM_MAX} paso={0.05} texto={`${a.zoom.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`} alCambiar={(zoom) => ajustar({ zoom })} />
+        </>
+      )}
+    </>
+  )
+}
+
+/**
+ * Pestaña Página: repartir una foto entre esta página y la de enfrente (las dos que se ven juntas al
+ * abrir el fanzine). La app manda cada mitad a donde va cada página en la hoja impresa.
+ */
+function PanelDoblePagina({ pagina }: { pagina: number }) {
+  const { proyecto, crearDoblePagina, quitarDoblePagina } = useProyecto()
+  const formato = buscarFormato(proyecto.formatoId)
+  const total = proyecto.paginas.length
+  const t = tramoVista(proyecto, pagina)
+  const izq = izquierdaEnfrentada(total, pagina)
+  const nombre = (j: number) => formato.nombrePagina(j, total)
+  return (
+    <Grupo titulo="Foto a doble página">
+      {t ? (
+        <>
+          <p className="text-[14px]">
+            {nombre(pagina - t.indice)} y {nombre(pagina - t.indice + 1)} comparten una foto: al abrir el fanzine se ve entera, de una página a la otra.
+          </p>
+          <Boton variante="chico" onClick={() => quitarDoblePagina(t.id)}>
+            Separar las páginas
+          </Boton>
+          <p className="text-[12px] text-tinta-2">Cada página vuelve a tener lo que tenía antes.</p>
+        </>
+      ) : izq === null ? (
+        <p className="text-[13px] text-tinta-2">La tapa y la contratapa no tienen página enfrente. Probá desde otra página.</p>
+      ) : (
+        <>
+          <p className="text-[13px] text-tinta-2">
+            Una sola foto que ocupa {nombre(izq)} y {nombre(izq + 1)}, las dos que se ven juntas al abrir el fanzine. Al imprimir, cada mitad va a donde corresponde para que al doblar se junten.
+          </p>
+          <Boton variante="chico" onClick={() => crearDoblePagina(pagina)}>
+            Foto a doble página
+          </Boton>
+          <p className="text-[12px] text-tinta-2">Lo que quede justo en el medio cae en el doblez: mejor que no sea una cara.</p>
+        </>
+      )}
+    </Grupo>
   )
 }
 
