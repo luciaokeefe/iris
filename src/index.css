@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Paleta: ver DESIGN.md. Rosa, coral y tinta. Sin azul ni verde. */
+/* Paleta: ver DESIGN.md. Rosa, coral y tinta. Sin azul ni verde. Siempre en modo claro. */
 :root {
   --papel: #f2e3e1;
   --papel-2: #f8eeec;
@@ -12,35 +12,6 @@
   --tinta-2: #6e5f5c;
   --linea: #dcc7c4;
   color-scheme: light;
-}
-
-/* Modo oscuro: automático (según el sistema) salvo que se elija "claro"; o forzado con "oscuro". */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema='claro']) {
-    --papel: #1e1a19;
-    --papel-2: #2a2423;
-    --rosa: #c99590;
-    --coral: #f06a63;
-    --coral-texto: #1e1a19;
-    --rosa-texto: #1e1a19;
-    --tinta: #f2e3e1;
-    --tinta-2: #b9a6a3;
-    --linea: #3a3230;
-    color-scheme: dark;
-  }
-}
-
-:root[data-tema='oscuro'] {
-  --papel: #1e1a19;
-  --papel-2: #2a2423;
-  --rosa: #c99590;
-  --coral: #f06a63;
-  --coral-texto: #1e1a19;
-  --rosa-texto: #1e1a19;
-  --tinta: #f2e3e1;
-  --tinta-2: #b9a6a3;
-  --linea: #3a3230;
-  color-scheme: dark;
 }
 
 @theme inline {

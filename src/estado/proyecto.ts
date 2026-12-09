@@ -70,7 +70,7 @@ export function proyectoNuevo(formatoId = 'fanzine-8'): Proyecto {
   const ahora = Date.now()
   return {
     id: crypto.randomUUID(),
-    nombre: 'Mi fanzine',
+    nombre: 'Memory book',
     formatoId,
     paginas: Array.from({ length: total }, nuevaPagina),
     fotos: [],

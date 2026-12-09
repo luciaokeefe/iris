@@ -180,7 +180,8 @@ function MarcaSeleccion({ svg, pagina, ancho, alto, seleccion, tramo }: { svg: R
     setCaja({ x: b.x, y: b.y, w: b.width, h: b.height })
   }, [svg, seleccion, pagina])
 
-  const radio = Math.min(ancho, alto) * 0.055
+  // La X es chica para no tapar la foto; el área que se puede tocar es bastante más grande (ver BotonX).
+  const radio = Math.min(ancho, alto) * 0.032
   if (seleccion?.tipo === 'marco' && tramo && seleccion.id === `pano:${tramo.id}`) {
     return (
       <>
@@ -218,7 +219,7 @@ function BotonX({ x, y, radio, atributo, etiqueta }: { x: number; y: number; rad
   return (
     <g {...atributo} role="button" aria-label={etiqueta} style={{ cursor: 'pointer' }}>
       {/* Área de toque más grande que el dibujo, para el dedo. */}
-      <circle cx={x} cy={y} r={radio * 1.6} fill="transparent" />
+      <circle cx={x} cy={y} r={radio * 2.6} fill="transparent" />
       <circle cx={x} cy={y} r={radio} fill="var(--coral)" stroke="#fff" strokeWidth={radio * 0.12} />
       <path d={`M ${x - brazo} ${y - brazo} L ${x + brazo} ${y + brazo} M ${x + brazo} ${y - brazo} L ${x - brazo} ${y + brazo}`} stroke="#fff" strokeWidth={radio * 0.22} strokeLinecap="round" />
     </g>

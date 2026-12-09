@@ -24,6 +24,6 @@ Estilo: ver [DESIGN.md](DESIGN.md).
 
 ## Estado
 
-Fases 1, 2, 3, 5 y 6 listas: fanzine de 8, fanzines de 8,5 × 12 y 11,5 × 17 y libros A5 y A6 en cuadernillos, editor completo, foto a doble página, paso Ojear, instructivo de armado y guía para la imprenta, Mis proyectos (con exportar e importar), tema claro/oscuro, ayuda de la primera vez y app instalable que funciona sin conexión. Los acordeones (fase 4) se sacaron.
+Fases 1, 2, 3, 5 y 6 listas: fanzine de 8, fanzines de 8,5 × 12 y 11,5 × 17 y libros A5 y A6 en cuadernillos, editor completo, foto a doble página, paso Ojear, instructivo de armado y guía para la imprenta, Mis proyectos (con exportar e importar), ayuda de la primera vez y app instalable que funciona sin conexión. Los acordeones (fase 4) se sacaron.
 
 Los íconos de la app se generan con `python3 scripts/iconos.py`.

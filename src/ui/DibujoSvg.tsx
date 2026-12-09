@@ -29,7 +29,7 @@ export function atributos(e: Estilo): React.SVGProps<SVGElement> {
   }
 }
 
-/** Esquema de un paso del instructivo, sobre fondo blanco (se ve igual en modo claro y oscuro). */
+/** Esquema de un paso del instructivo, sobre fondo blanco. */
 export function DibujoSvg({ dibujo, className = '' }: { dibujo: Dibujo; className?: string }) {
   return (
     <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className={`block w-full bg-white ${className}`} role="img" aria-hidden="true">

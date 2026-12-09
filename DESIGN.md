@@ -12,14 +12,15 @@ El libro *Sofia Coppola Archive 1999–2023*: la tapa coral, las páginas rosa p
 - **Sin azul ni verde.** La paleta es rosa, coral y tinta. Para los avisos de resolución se usan tonos de la misma familia (ver abajo).
 - **Una sola tipografía para la interfaz:** Jost (libre, parecida a Futura), en 400 y 500.
 - **Mayúsculas espaciadas** para el nombre, los pasos y los botones. La frase normal va para el resto.
-- **Texto vertical tipo lomo** como recurso de identidad. Por ejemplo, el nombre del proyecto en el borde.
+- **Texto vertical tipo lomo** como recurso de identidad: la franja coral del borde dice «Memory keeper».
 - **Datos en formato créditos:** dos columnas, etiqueta a la izquierda y valor a la derecha, como los créditos de una película. Se usa para la ficha del formato y la nota para la imprenta.
 - **Bordes rectos.** Los botones y las tarjetas van con esquinas de 0 a 2 px. Nada de píldoras.
 - **Superficies planas.** Sin sombras ni degradés.
+- **Siempre modo claro.** No hay modo oscuro ni botón de tema (decisión de Luli, 09/12/2026).
 
 ## Colores
 
-| Token | Claro | Oscuro | Uso |
+| Token | Color | (antes oscuro, ya no se usa) | Uso |
 |---|---|---|---|
 | `papel` | `#F2E3E1` | `#1E1A19` | Fondo |
 | `papel-2` | `#F8EEEC` | `#2A2423` | Tarjetas, paneles |

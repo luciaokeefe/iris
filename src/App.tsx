@@ -6,7 +6,6 @@ import { PasoFotos } from './ui/PasoFotos'
 import { PasoImpresion } from './ui/PasoImpresion'
 import { PasoOjear } from './ui/PasoOjear'
 import { MisProyectos } from './ui/MisProyectos'
-import { BotonTema } from './ui/Tema'
 
 const PASOS: { n: Paso; nombre: string }[] = [
   { n: 1, nombre: 'Formato' },
@@ -43,18 +42,16 @@ export default function App() {
 
   return (
     <div className="min-h-dvh">
-      {/* Lomo: la franja coral del borde, con el nombre del proyecto como en el lomo de un libro. */}
+      {/* Lomo: la franja coral del borde, como el lomo de un libro, con el lema de la app. */}
       <aside className="fixed inset-y-0 left-0 z-10 flex w-7 justify-center bg-coral pt-4 text-coral-texto" aria-hidden="true">
         <span className="lomo versalitas truncate text-[11px]" style={{ maxHeight: 'calc(100dvh - 2rem)' }}>
-          {proyecto.nombre} — {new Date(proyecto.creado).getFullYear()}
+          Memory keeper
         </span>
       </aside>
 
       <div className="mx-auto max-w-2xl pr-4 pb-16 pl-11">
         <header className="flex items-center gap-3 pt-4">
           <h1 className="versalitas text-[20px] font-normal tracking-[0.3em]">Iris</h1>
-          <span className="flex-1" />
-          <BotonTema />
         </header>
 
         {vista === 'proyectos' ? (
