@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // En GitHub Pages la app vive en /iris/; en la compu, en la raíz.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),
     tailwindcss(),
@@ -16,7 +18,8 @@ export default defineConfig({
         short_name: 'Punk Sudoku',
         description: 'Armá fanzines y libros de fotos y descargá el PDF listo para imprimir.',
         lang: 'es-AR',
-        start_url: '/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         background_color: '#f2e3e1',
         theme_color: '#ef645e',
