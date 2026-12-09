@@ -71,10 +71,10 @@ export async function exportarProyecto(id: string): Promise<{ bytes: Uint8Array;
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'proyecto'
-  return { bytes: await empaquetar(p, leerFoto), nombre: `${slug}.iris.zip` }
+  return { bytes: await empaquetar(p, leerFoto), nombre: `${slug}.punk-sudoku.zip` }
 }
 
-/** Importa un .iris.zip como proyecto nuevo y lo abre. */
+/** Importa un .punk-sudoku.zip (o un .iris.zip viejo) como proyecto nuevo y lo abre. */
 export async function importarProyecto(archivo: File): Promise<Proyecto> {
   const { proyecto, fotos } = desempaquetar(new Uint8Array(await archivo.arrayBuffer()), () => crypto.randomUUID())
   for (const f of fotos) await guardarFoto(f.id, f.blob)

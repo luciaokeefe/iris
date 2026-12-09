@@ -43,7 +43,7 @@ export const TIPOS_IMPRESION: TipoImpresion[] = [
   { id: 'digital', nombre: 'Digital', pros: 'Buena calidad para tiradas cortas, colores parejos, la tienen casi todas las imprentas.', contras: 'Un poco más cara que la láser común.' },
   { id: 'inkjet', nombre: 'Inkjet o plotter fotográfico', pros: 'La mejor para fotos: mucho detalle y colores profundos.', contras: 'Más cara y más lenta; la tinta se puede correr con humedad.' },
   { id: 'laser', nombre: 'Láser color', pros: 'Barata y rápida, buena para texto y tiradas grandes.', contras: 'Las fotos salen más planas y con algo de brillo.' },
-  { id: 'riso', nombre: 'Risografía', pros: 'Estética de fanzine: colores vivos por capas, textura linda.', contras: 'No reproduce fotos color tal cual; hay que separar los colores (Iris todavía no lo hace).' },
+  { id: 'riso', nombre: 'Risografía', pros: 'Estética de fanzine: colores vivos por capas, textura linda.', contras: 'No reproduce fotos color tal cual; hay que separar los colores (Punk Sudoku todavía no lo hace).' },
 ]
 
 export interface Paso2Costura {

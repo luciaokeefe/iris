@@ -17,8 +17,8 @@ export async function pdfDePrueba(formato: Formato, hoja: HojaId = 'A4', paginas
   const total = formato.totalPaginas(paginas)
   const d = diagramar(formato, hoja, 'casa', total, { hojasPorCuadernillo })
   const doc = await PDFDocument.create()
-  doc.setTitle(`Iris · prueba · ${formato.nombre}`)
-  doc.setCreator('Iris')
+  doc.setTitle(`Punk Sudoku · prueba · ${formato.nombre}`)
+  doc.setCreator('Punk Sudoku')
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold)
   const normal = await doc.embedFont(StandardFonts.Helvetica)
 

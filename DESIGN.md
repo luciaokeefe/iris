@@ -1,4 +1,4 @@
-# Iris · Diseño
+# Punk Sudoku · Diseño
 
 Leer esto antes de tocar cualquier cosa visual.
 
@@ -39,5 +39,5 @@ Avisos de resolución (DPI), sin salir de la paleta:
 ## Tipografía
 
 - Interfaz: Jost 400 y 500, servida desde la app (sin Google Fonts) para que funcione sin conexión.
-- Nombre: "IRIS" en Jost 400, mayúsculas, espaciado amplio (`letter-spacing: 0.3em`).
+- Nombre: "PUNK SUDOKU" en Jost 400, mayúsculas, espaciado amplio (`letter-spacing: 0.3em`).
 - Las tipografías para el texto dentro de las páginas del fanzine son otra lista y se definen en la fase 2.

@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Iris',
-        short_name: 'Iris',
+        name: 'Punk Sudoku',
+        short_name: 'Punk Sudoku',
         description: 'Armá fanzines y libros de fotos y descargá el PDF listo para imprimir.',
         lang: 'es-AR',
         start_url: '/',

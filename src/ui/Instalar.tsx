@@ -20,7 +20,7 @@ if (typeof window !== 'undefined') {
 const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const instalada = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
-/** Instalar Iris como app: botón en Android/Chrome, explicación en iPhone. Nada si ya está instalada. */
+/** Instalar Punk Sudoku como app: botón en Android/Chrome, explicación en iPhone. Nada si ya está instalada. */
 export function Instalar() {
   const [, refrescar] = useState(0)
   useEffect(() => {
@@ -32,7 +32,7 @@ export function Instalar() {
   if (instalada()) return null
   return (
     <div className="mt-10 border-t border-linea pt-5">
-      <h3 className="text-[16px] font-medium">Tené Iris como app</h3>
+      <h3 className="text-[16px] font-medium">Tené Punk Sudoku como app</h3>
       <p className="mt-1 mb-3 text-[13px] text-tinta-2">Se abre desde el inicio del celu y funciona sin conexión. Tus proyectos siguen guardados en este dispositivo.</p>
       {pendiente ? (
         <Boton
@@ -47,7 +47,7 @@ export function Instalar() {
       ) : esIOS() ? (
         <p className="text-[13px]">En iPhone: tocá el botón de compartir de Safari y elegí «Agregar a inicio».</p>
       ) : (
-        <p className="text-[13px]">Buscá «Instalar Iris» o «Agregar a la pantalla de inicio» en el menú del navegador.</p>
+        <p className="text-[13px]">Buscá «Instalar Punk Sudoku» o «Agregar a la pantalla de inicio» en el menú del navegador.</p>
       )}
     </div>
   )

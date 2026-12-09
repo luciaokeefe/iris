@@ -51,7 +51,7 @@ export default function App() {
 
       <div className="mx-auto max-w-2xl pr-4 pb-16 pl-11">
         <header className="flex items-center gap-3 pt-4">
-          <h1 className="versalitas text-[20px] font-normal tracking-[0.3em]">Iris</h1>
+          <h1 className="versalitas text-[20px] font-normal tracking-[0.3em]">Punk Sudoku</h1>
         </header>
 
         {vista === 'proyectos' ? (

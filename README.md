@@ -1,4 +1,4 @@
-# Iris
+# Punk Sudoku
 
 App web para armar fanzines y libros de fotos caseros: elegís un formato, subís tus fotos, las acomodás página por página y descargás un PDF listo para imprimir, con la nota para la imprenta.
 

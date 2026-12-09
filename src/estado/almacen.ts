@@ -1,6 +1,9 @@
 import { createStore, del, get, keys, set } from 'idb-keyval'
 
-/** Todo queda en el dispositivo, en IndexedDB. Nada se manda a ningún servidor. */
+/**
+ * Todo queda en el dispositivo, en IndexedDB. Nada se manda a ningún servidor.
+ * Las bases se llaman "iris" porque así se llamaba la app al principio: no cambiarlas, o se pierde lo guardado.
+ */
 // Se abren recién cuando se usan, así los tests (que corren sin navegador) pueden importar este archivo.
 let _proyectos: ReturnType<typeof createStore> | undefined
 let _fotos: ReturnType<typeof createStore> | undefined

@@ -44,8 +44,8 @@ export async function exportarPdf(p: Proyecto, alAvanzar?: (hechas: number, tota
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
   doc.setTitle(`${p.nombre} · ${formato.nombre}`)
-  doc.setCreator('Iris')
-  doc.setProducer('Iris')
+  doc.setCreator('Punk Sudoku')
+  doc.setProducer('Punk Sudoku')
   const fuente = cargadorDeFuentes(doc, leerFuenteWeb)
 
   const total = fotosDelPlan(plan).length

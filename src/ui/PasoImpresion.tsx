@@ -214,7 +214,7 @@ function PestanaImprimir({ irA }: { irA: (p: Pestana) => void }) {
           variante="chico"
           onClick={async () => {
             const { pdfDePrueba } = await import('../pdf/prueba')
-            descargar(await pdfDePrueba(formato, imp.hoja, proyecto.paginas.length, enc.hojasPorCuadernillo), `iris_${formato.id}_prueba.pdf`)
+            descargar(await pdfDePrueba(formato, imp.hoja, proyecto.paginas.length, enc.hojasPorCuadernillo), `punk-sudoku_${formato.id}_prueba.pdf`)
           }}
         >
           Bajar PDF de prueba

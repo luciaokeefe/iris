@@ -145,13 +145,13 @@ export async function pdfInstructivo(p: Proyecto, leer?: (peso: 400 | 500) => Pr
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
   doc.setTitle(`${p.nombre} · Instructivo`)
-  doc.setCreator('Iris')
+  doc.setCreator('Punk Sudoku')
   const normal = await doc.embedFont(await lector(400), { subset: true })
   const media = await doc.embedFont(await lector(500), { subset: true })
-  const h = new Hoja(doc, normal, `Iris · ${p.nombre}`)
+  const h = new Hoja(doc, normal, `Punk Sudoku · ${p.nombre}`)
 
   // Encabezado
-  h.texto('IRIS', normal, 9, { color: CORAL })
+  h.texto('PUNK SUDOKU', normal, 9, { color: CORAL })
   h.espacio(2)
   h.texto(p.nombre, media, 20)
   h.texto(`${f.nombre} · páginas de ${g.medidaFinal}`, normal, 11, { color: SUAVE })

@@ -1,4 +1,4 @@
-# Genera los íconos de la app (PNG) sin dependencias: papel rosa con la franja coral del lomo.
+# Genera los íconos de Punk Sudoku (PNG) sin dependencias: papel rosa, la franja coral del lomo y una grilla de 3 × 3.
 # Correr: python3 scripts/iconos.py
 import struct, zlib, os
 
@@ -8,18 +8,23 @@ TINTA = (0x23, 0x1F, 0x1E)
 
 def png(tam, margen_seguro=0.0):
     franja = int(tam * 0.30)
-    # La "I" de Iris: una barra finita de tinta, centrada en la parte de papel.
-    ancho_i = max(2, int(tam * 0.045))
-    x_i = franja + (tam - franja - ancho_i) // 2
-    alto_i0 = int(tam * (0.30 + margen_seguro / 2))
-    alto_i1 = int(tam * (0.70 - margen_seguro / 2))
+    # Una grilla de 3 × 3 (un guiño al sudoku) de línea finita de tinta, centrada en la parte de papel.
+    lado = int((tam - franja) * (0.52 - margen_seguro / 2))
+    x0 = franja + (tam - franja - lado) // 2
+    y0 = (tam - lado) // 2
+    grosor = max(1, round(tam * 0.012))
+    lineas = [x0 + round(lado * k / 3) for k in range(4)]
+    lineas_y = [y0 + round(lado * k / 3) for k in range(4)]
     filas = []
     for y in range(tam):
         fila = bytearray([0])
         for x in range(tam):
+            # El borde de afuera, igual de grueso que las líneas de adentro.
+            dentro = x0 - grosor < x < x0 + lado + grosor and y0 - grosor < y < y0 + lado + grosor
+            en_linea = dentro and (any(abs(x - lx) < grosor for lx in lineas) or any(abs(y - ly) < grosor for ly in lineas_y))
             if x < franja:
                 c = CORAL
-            elif x_i <= x < x_i + ancho_i and alto_i0 <= y < alto_i1:
+            elif en_linea:
                 c = TINTA
             else:
                 c = PAPEL

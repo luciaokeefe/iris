@@ -32,7 +32,13 @@ describe('exportar e importar un proyecto', () => {
     expect(desempaquetar(zip, () => 'x').fotos).toHaveLength(0)
   })
 
-  it('rechaza archivos que no son de Iris', () => {
+  it('acepta los archivos de cuando la app se llamaba Iris', () => {
+    const p = proyectoNuevo()
+    const viejo = zipSync({ 'proyecto.json': strToU8(JSON.stringify({ app: 'iris', version: 1, proyecto: p })) })
+    expect(desempaquetar(viejo, () => 'x').proyecto.id).toBe('x')
+  })
+
+  it('rechaza archivos que no son de Punk Sudoku', () => {
     expect(() => desempaquetar(new Uint8Array([1, 2, 3]), () => 'x')).toThrow(ArchivoInvalido)
     expect(() => desempaquetar(zipSync({ 'otra.txt': strToU8('hola') }), () => 'x')).toThrow(ArchivoInvalido)
     expect(() => desempaquetar(zipSync({ 'proyecto.json': strToU8('{"app":"otra"}') }), () => 'x')).toThrow(ArchivoInvalido)
