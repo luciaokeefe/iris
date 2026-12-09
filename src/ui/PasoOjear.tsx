@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { pliegosDeLectura, type Pliego } from '../core/lectura'
+import { diagramaDe, useProyecto, type Proyecto } from '../estado/proyecto'
+import { buscarFormato } from '../formatos'
+import { Boton, Titulo } from './comunes'
+import { PaginaSvg } from './PaginaSvg'
+
+type Giro = 'adelante' | 'atras' | null
+
+const DURACION_MS = 550
+
+/**
+ * La revista armada, para ojearla antes de imprimir: tapa sola, páginas de a pares y contratapa sola.
+ * Se pasa de página deslizando, tocando el costado, con las flechas o con el teclado.
+ */
+export function PasoOjear() {
+  const { proyecto, irA, activarPagina } = useProyecto()
+  const formato = buscarFormato(proyecto.formatoId)
+  const total = proyecto.paginas.length
+  const d = diagramaDe(proyecto)
+  const pw = d.pagina.ancho
+  const ph = d.pagina.alto
+  const pliegos = pliegosDeLectura(total)
+  const [i, setI] = useState(0)
+  const [giro, setGiro] = useState<Giro>(null)
+  const actual = pliegos[Math.min(i, pliegos.length - 1)]
+  const siguiente = pliegos[i + 1]
+  const anterior = pliegos[i - 1]
+
+  const sinMovimiento = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  function ir(dir: 'adelante' | 'atras') {
+    if (giro) return
+    const destino = i + (dir === 'adelante' ? 1 : -1)
+    if (destino < 0 || destino >= pliegos.length) return
+    if (sinMovimiento) setI(destino)
+    else setGiro(dir)
+  }
+
+  function terminarGiro() {
+    setI((x) => x + (giro === 'adelante' ? 1 : -1))
+    setGiro(null)
+  }
+
+  // Flechas del teclado.
+  const irRef = useRef(ir)
+  irRef.current = ir
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea')) return
+      if (e.key === 'ArrowRight') irRef.current('adelante')
+      if (e.key === 'ArrowLeft') irRef.current('atras')
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [])
+
+  // Deslizar con el dedo, o tocar el costado derecho / izquierdo.
+  const inicio = useRef<{ x: number; y: number } | null>(null)
+  function onPointerDown(e: PE<HTMLDivElement>) {
+    inicio.current = { x: e.clientX, y: e.clientY }
+    // Que el gesto termine acá aunque el dedo o el mouse salgan de la revista.
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  function onPointerUp(e: PE<HTMLDivElement>) {
+    const a = inicio.current
+    inicio.current = null
+    if (!a) return
+    const dx = e.clientX - a.x
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - a.y)) return ir(dx < 0 ? 'adelante' : 'atras')
+    const caja = e.currentTarget.getBoundingClientRect()
+    ir(e.clientX > caja.left + caja.width / 2 ? 'adelante' : 'atras')
+  }
+
+  // Qué se ve quieto debajo y qué hoja gira.
+  let base: Pliego = actual
+  let hoja: { lado: 'der' | 'izq'; frente: number | null; dorso: number | null } | null = null
+  if (giro === 'adelante' && siguiente) {
+    base = [actual[0], siguiente[1]]
+    hoja = { lado: 'der', frente: actual[1], dorso: siguiente[0] }
+  }
+  if (giro === 'atras' && anterior) {
+    base = [anterior[0], actual[1]]
+    hoja = { lado: 'izq', frente: actual[0], dorso: anterior[1] }
+  }
+
+  const nombre = (p: Pliego) => {
+    const [a, b] = p
+    if (a === null && b !== null) return formato.nombrePagina(b, total)
+    if (b === null && a !== null) return formato.nombrePagina(a, total)
+    return `Págs. ${(a ?? 0) + 1} y ${(b ?? 0) + 1}`
+  }
+  const paginaParaEditar = actual[1] ?? actual[0] ?? 0
+
+  return (
+    <section>
+      <Titulo detalle="Así se ve armada. Deslizá o tocá el costado para pasar de página.">Ojeala antes de imprimir</Titulo>
+
+      <div className="mb-3 flex items-baseline justify-between text-[14px]">
+        <span className="font-medium">{nombre(actual)}</span>
+        <span className="text-tinta-2 tabular-nums">
+          {i + 1} de {pliegos.length}
+        </span>
+      </div>
+
+      <div
+        className="relative mx-auto max-w-[640px] cursor-pointer touch-pan-y select-none"
+        style={{ aspectRatio: `${(2 * pw) / ph}`, perspective: '2200px' }}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (inicio.current = null)}
+        // Sin esto, con el mouse el navegador arrastra la imagen y el gesto se corta.
+        onDragStart={(e) => e.preventDefault()}
+        role="group"
+        aria-label={`Revista abierta en ${nombre(actual)}`}
+      >
+        <Cara proyecto={proyecto} pagina={base[0]} lado="izq" pw={pw} ph={ph} />
+        <Cara proyecto={proyecto} pagina={base[1]} lado="der" pw={pw} ph={ph} />
+        {hoja && (
+          <div
+            key={`${i}-${giro}`}
+            className={`absolute top-0 h-full w-1/2 ${hoja.lado === 'der' ? 'left-1/2 origin-left' : 'left-0 origin-right'}`}
+            style={{
+              transformStyle: 'preserve-3d',
+              animation: `${hoja.lado === 'der' ? 'iris-pasar-adelante' : 'iris-pasar-atras'} ${DURACION_MS}ms cubic-bezier(.45,.05,.3,1) forwards`,
+            }}
+            onAnimationEnd={terminarGiro}
+          >
+            <Cara proyecto={proyecto} pagina={hoja.frente} lado={hoja.lado} pw={pw} ph={ph} llena />
+            <Cara proyecto={proyecto} pagina={hoja.dorso} lado={hoja.lado === 'der' ? 'izq' : 'der'} pw={pw} ph={ph} llena dorso />
+          </div>
+        )}
+        {/* El lomo: una línea finita en el medio, solo si hay páginas de los dos lados. */}
+        {base[0] !== null && base[1] !== null && <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-black/15" />}
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Boton variante="chico" disabled={i === 0 || !!giro} onClick={() => ir('atras')}>
+          ← Anterior
+        </Boton>
+        <Boton variante="chico" disabled={i === pliegos.length - 1 || !!giro} onClick={() => ir('adelante')}>
+          Siguiente →
+        </Boton>
+      </div>
+
+      <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-2" aria-label="Saltar a">
+        {pliegos.map((p, j) => (
+          <button
+            key={j}
+            type="button"
+            onClick={() => !giro && setI(j)}
+            aria-current={j === i}
+            aria-label={nombre(p)}
+            className={`flex shrink-0 border ${j === i ? 'border-coral outline outline-coral' : 'border-linea'}`}
+          >
+            {p.map((pg, k) => (
+              <div key={k} className="w-7" style={{ aspectRatio: `${pw / ph}` }}>
+                {pg !== null && <PaginaSvg pagina={proyecto.paginas[pg]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} />}
+              </div>
+            ))}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6 space-y-2">
+        <Boton
+          onClick={() => {
+            activarPagina(paginaParaEditar)
+            irA(3)
+          }}
+        >
+          Editar {formato.nombrePagina(paginaParaEditar, total).toLowerCase()}
+        </Boton>
+        <Boton variante="principal" onClick={() => irA(5)}>
+          Seguir: imprimir
+        </Boton>
+      </div>
+    </section>
+  )
+}
+
+/** Una página de la revista abierta. Sin página (antes de la tapa o después de la contratapa) no se dibuja nada. */
+function Cara({ proyecto, pagina, lado, pw, ph, llena, dorso }: { proyecto: Proyecto; pagina: number | null; lado: 'izq' | 'der'; pw: number; ph: number; llena?: boolean; dorso?: boolean }) {
+  const posicion = llena ? 'inset-0' : lado === 'izq' ? 'left-0 top-0 h-full w-1/2' : 'left-1/2 top-0 h-full w-1/2'
+  return (
+    <div
+      className={`absolute ${posicion}`}
+      style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: dorso ? 'rotateY(180deg)' : undefined }}
+    >
+      {pagina !== null && (
+        <div className="h-full w-full overflow-hidden border border-linea bg-white">
+          <PaginaSvg pagina={proyecto.paginas[pagina]} fotos={proyecto.fotos} ancho={pw} alto={ph} guias={false} className="h-full" />
+        </div>
+      )}
+    </div>
+  )
+}

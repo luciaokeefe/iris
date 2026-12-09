@@ -4,12 +4,14 @@ import { PasoAjuste } from './ui/PasoAjuste'
 import { PasoFormato } from './ui/PasoFormato'
 import { PasoFotos } from './ui/PasoFotos'
 import { PasoImpresion } from './ui/PasoImpresion'
+import { PasoOjear } from './ui/PasoOjear'
 
 const PASOS: { n: Paso; nombre: string }[] = [
   { n: 1, nombre: 'Formato' },
   { n: 2, nombre: 'Fotos' },
   { n: 3, nombre: 'Ajuste' },
-  { n: 4, nombre: 'Imprimir' },
+  { n: 4, nombre: 'Ojear' },
+  { n: 5, nombre: 'Imprimir' },
 ]
 
 export default function App() {
@@ -66,14 +68,14 @@ export default function App() {
         </div>
 
         <nav className="sticky top-0 z-[5] -mr-4 mb-6 bg-papel pt-1 pr-4" aria-label="Pasos">
-          <ol className="flex gap-3 overflow-x-auto border-b border-linea text-[11px]">
+          <ol className="flex justify-between gap-2 overflow-x-auto border-b border-linea text-[11px] sm:justify-start sm:gap-4">
             {PASOS.map((p) => (
               <li key={p.n}>
                 <button
                   type="button"
                   onClick={() => irA(p.n)}
                   aria-current={paso === p.n ? 'step' : undefined}
-                  className={`versalitas -mb-px border-b-2 pb-2 whitespace-nowrap ${paso === p.n ? 'border-coral text-coral' : 'border-transparent text-tinta-2'}`}
+                  className={`versalitas -mb-px border-b-2 pb-2 whitespace-nowrap tracking-[0.06em] sm:tracking-[0.18em] ${paso === p.n ? 'border-coral text-coral' : 'border-transparent text-tinta-2'}`}
                 >
                   {p.n} {p.nombre}
                 </button>
@@ -95,7 +97,8 @@ export default function App() {
           {paso === 1 && <PasoFormato />}
           {paso === 2 && <PasoFotos />}
           {paso === 3 && <PasoAjuste />}
-          {paso === 4 && <PasoImpresion />}
+          {paso === 4 && <PasoOjear />}
+          {paso === 5 && <PasoImpresion />}
         </main>
       </div>
     </div>

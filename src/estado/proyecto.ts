@@ -54,7 +54,7 @@ export interface Proyecto {
   modificado: number
 }
 
-export type Paso = 1 | 2 | 3 | 4
+export type Paso = 1 | 2 | 3 | 4 | 5
 export type Seleccion = { tipo: 'marco' | 'texto'; id: string } | null
 
 export function proyectoNuevo(formatoId = 'fanzine-8'): Proyecto {

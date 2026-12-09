@@ -68,3 +68,22 @@ input[type='range'] {
   outline: 2px solid var(--coral);
   outline-offset: 2px;
 }
+
+/* Paso Ojear: la hoja que gira sobre el lomo al pasar de página. */
+@keyframes iris-pasar-adelante {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes iris-pasar-atras {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}

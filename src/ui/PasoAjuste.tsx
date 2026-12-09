@@ -240,7 +240,7 @@ export function PasoAjuste() {
       </div>
 
       <Boton variante="principal" className="mt-8" onClick={() => irA(4)}>
-        Seguir: imprimir
+        Seguir: ojear
       </Boton>
     </section>
   )
