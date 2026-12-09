@@ -1,0 +1,76 @@
+/** Todas las medidas en milímetros, con origen arriba a la izquierda de la hoja. */
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface Bordes {
+  izq: number
+  der: number
+  arriba: number
+  abajo: number
+}
+
+export type HojaId = 'A4' | 'Carta' | 'A3'
+
+export interface Hoja {
+  id: HojaId
+  nombre: string
+  /** Medidas con la hoja parada (vertical). */
+  ancho: number
+  alto: number
+}
+
+export type Lado = 'frente' | 'dorso'
+export type Donde = 'casa' | 'imprenta'
+
+/** Un panel de la grilla de un formato, en unidades de grilla (col y fila desde 0). */
+export interface Panel {
+  col: number
+  fila: number
+  /** Página en orden de lectura, desde 0 (0 = tapa). */
+  pagina: number
+  rotacion: 0 | 180
+}
+
+/** Una cara de una hoja ya impuesta: qué página va en cada panel. */
+export interface CaraFormato {
+  hoja: number
+  lado: Lado
+  paneles: Panel[]
+}
+
+/** Línea de corte o doblez, en unidades de grilla. */
+export interface LineaGrilla {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  tipo: 'corte' | 'doblez'
+}
+
+export interface Formato {
+  id: string
+  nombre: string
+  /** Resumen corto para la tarjeta: "1 hoja · 1 corte · 3 dobleces". */
+  resumen: string
+  orientacion: 'horizontal' | 'vertical'
+  columnas: number
+  filas: number
+  dobleFaz: boolean
+  /** Para doble faz: por qué borde se voltea la hoja. */
+  volteo?: 'corto' | 'largo'
+  /** Cantidad de páginas que termina teniendo para las páginas pedidas. */
+  totalPaginas(pedidas: number): number
+  /** Imposición: para cada cara de cada hoja, qué página va en cada panel. Función pura. */
+  imponer(totalPaginas: number): CaraFormato[]
+  /** Líneas de corte y doblez de cada cara. */
+  lineas: LineaGrilla[]
+  cortes: number
+  dobleces: number
+  papel: { recomendado: string; detalle: string }
+  /** Nombre visible de una página: "Tapa", "Contratapa" o "Pág. 3". */
+  nombrePagina(indice: number, total: number): string
+}

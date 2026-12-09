@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+
+/* Paleta: ver DESIGN.md. Rosa, coral y tinta. Sin azul ni verde. */
+:root {
+  --papel: #f2e3e1;
+  --papel-2: #f8eeec;
+  --rosa: #e7b2ad;
+  --coral: #ef645e;
+  --coral-texto: #ffffff;
+  --tinta: #231f1e;
+  --tinta-2: #6e5f5c;
+  --linea: #dcc7c4;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papel: #1e1a19;
+    --papel-2: #2a2423;
+    --rosa: #c99590;
+    --coral: #f06a63;
+    --coral-texto: #1e1a19;
+    --tinta: #f2e3e1;
+    --tinta-2: #b9a6a3;
+    --linea: #3a3230;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-papel: var(--papel);
+  --color-papel-2: var(--papel-2);
+  --color-rosa: var(--rosa);
+  --color-coral: var(--coral);
+  --color-coral-texto: var(--coral-texto);
+  --color-tinta: var(--tinta);
+  --color-tinta-2: var(--tinta-2);
+  --color-linea: var(--linea);
+  --font-sans: 'Jost', ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: 2px;
+}
+
+html,
+body {
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Mayúsculas espaciadas para nombre, pasos y botones. */
+@utility versalitas {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+@utility lomo {
+  writing-mode: vertical-rl;
+}
+
+input[type='range'] {
+  accent-color: var(--coral);
+  width: 100%;
+  height: 28px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
