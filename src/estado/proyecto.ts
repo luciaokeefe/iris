@@ -16,7 +16,7 @@ import { paginaVacia } from '../core/pagina'
 import { AJUSTE_INICIAL, normalizarAjuste, type Ajuste } from '../core/recorte'
 import type { Donde, Formato, HojaId } from '../core/tipos'
 import { buscarFormato } from '../formatos'
-import { guardarProyecto, leerProyecto } from './almacen'
+import { guardarProyecto, leerProyecto, limpiarFotosSinUso } from './almacen'
 
 export type { Pagina } from '../core/pagina'
 
@@ -91,6 +91,8 @@ interface Estado {
   elegirFormato(id: string): void
   agregarFotos(fotos: Foto[]): void
   asignarFoto(pagina: number, fotoId: string | null, marcoId?: string): void
+  /** Saca la foto de la lista de fotos cargadas y deja vacíos los marcos que la usaban. */
+  borrarFotoCargada(fotoId: string): void
   moverPagina(desde: number, hasta: number): void
   ajustarFoto(pagina: number, marcoId: string, cambio: Partial<Ajuste>): void
   cambiarMarco(pagina: number, marcoId: string, cambio: Partial<Omit<Marco, 'id' | 'ajuste'>>): void
@@ -242,6 +244,12 @@ export const useProyecto = create<Estado>((set, get) => {
       set({ seleccion: null, paginaActiva: Math.min(i, get().proyecto.paginas.length - 1) })
       if (agregadas) set({ aviso: 'Agregué una página en blanco antes de la contratapa para mantener un múltiplo de 4.' })
     },
+    borrarFotoCargada: (fotoId) =>
+      cambiar(`borrar-foto-${fotoId}`, (p) => ({
+        ...p,
+        fotos: p.fotos.filter((f) => f.id !== fotoId),
+        paginas: p.paginas.map((pg) => ({ ...pg, marcos: pg.marcos.map((m) => (m.fotoId === fotoId ? { ...m, fotoId: null, ajuste: { ...AJUSTE_INICIAL } } : m)) })),
+      })),
     asignarFoto: (i, fotoId, marcoId) =>
       cambiar(`asignar-${Date.now()}`, (p) =>
         enPagina(i, (pg) => {
@@ -310,7 +318,11 @@ export function migrarProyecto(p: Proyecto): Proyecto {
 /** Carga el último proyecto guardado y guarda solo cada cambio, sin botón de guardar. */
 export async function iniciarGuardado() {
   const guardado = await leerProyecto<Proyecto>(CLAVE_ACTUAL)
-  if (guardado) useProyecto.setState({ proyecto: migrarProyecto(guardado) })
+  if (guardado) {
+    const proyecto = migrarProyecto(guardado)
+    useProyecto.setState({ proyecto })
+    void limpiarFotosSinUso(new Set(proyecto.fotos.map((f) => f.id))).catch(() => {})
+  }
   useProyecto.setState({ cargado: true })
 
   let espera: ReturnType<typeof setTimeout> | undefined

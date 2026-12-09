@@ -13,13 +13,16 @@ interface Contenido {
   alto: number
   /** Mostrar los marcos vacíos (en el editor y las miniaturas sí; en la vista de la hoja, no). */
   guias?: boolean
+  /** En el editor: escribir "Poné una foto" en los marcos vacíos y resaltar el marco donde se va a soltar una foto. */
+  ayudas?: boolean
+  resaltado?: string | null
 }
 
 /**
  * Dibuja el contenido de una página en coordenadas de milímetros.
  * Los textos usan los mismos renglones y líneas de base que el PDF (maquetarTexto).
  */
-export function ContenidoPagina({ pagina, fotos, ancho, alto, guias = true }: Contenido) {
+export function ContenidoPagina({ pagina, fotos, ancho, alto, guias = true, ayudas = false, resaltado = null }: Contenido) {
   return (
     <g>
       <rect width={ancho} height={alto} fill={pagina.fondo} />
@@ -32,8 +35,36 @@ export function ContenidoPagina({ pagina, fotos, ancho, alto, guias = true }: Co
               <FotoEnMarco foto={foto} ajuste={m.ajuste} rect={u.rect} />
             ) : (
               guias && (
-                <rect x={u.rect.x} y={u.rect.y} width={u.rect.w} height={u.rect.h} fill="#f1e8e6" stroke="#cdb8b4" strokeWidth={Math.min(ancho, alto) * 0.006} strokeDasharray="2 1.5" />
+                <>
+                  <rect x={u.rect.x} y={u.rect.y} width={u.rect.w} height={u.rect.h} fill="#f1e8e6" stroke="#cdb8b4" strokeWidth={Math.min(ancho, alto) * 0.006} strokeDasharray="2 1.5" />
+                  {ayudas && (
+                    <text
+                      x={u.rect.x + u.rect.w / 2}
+                      y={u.rect.y + u.rect.h / 2}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontFamily="Jost"
+                      fontSize={Math.min(u.rect.w, u.rect.h, Math.min(ancho, alto) * 0.5) * 0.11}
+                      fill="#8c7b77"
+                      pointerEvents="none"
+                    >
+                      Poné una foto
+                    </text>
+                  )}
+                </>
               )
+            )}
+            {resaltado === m.id && (
+              <rect
+                x={u.rect.x}
+                y={u.rect.y}
+                width={u.rect.w}
+                height={u.rect.h}
+                fill="rgba(239,100,94,0.18)"
+                stroke="#ef645e"
+                strokeWidth={Math.min(ancho, alto) * 0.016}
+                pointerEvents="none"
+              />
             )}
           </g>
         )
@@ -83,10 +114,10 @@ function FotoEnMarco({ foto, ajuste, rect }: { foto: Foto; ajuste: Pagina['marco
 type PropsSvg = Contenido & Omit<SVGProps<SVGSVGElement>, 'ref'> & { extra?: React.ReactNode }
 
 /** Una página sola, escalada al ancho de su contenedor. */
-export const PaginaSvg = forwardRef<SVGSVGElement, PropsSvg>(function PaginaSvg({ pagina, fotos, ancho, alto, guias, extra, className = '', ...resto }, ref) {
+export const PaginaSvg = forwardRef<SVGSVGElement, PropsSvg>(function PaginaSvg({ pagina, fotos, ancho, alto, guias, ayudas, resaltado, extra, className = '', ...resto }, ref) {
   return (
     <svg ref={ref} viewBox={`0 0 ${ancho} ${alto}`} className={`block w-full select-none ${className}`} {...resto}>
-      <ContenidoPagina pagina={pagina} fotos={fotos} ancho={ancho} alto={alto} guias={guias} />
+      <ContenidoPagina pagina={pagina} fotos={fotos} ancho={ancho} alto={alto} guias={guias} ayudas={ayudas} resaltado={resaltado} />
       {extra}
     </svg>
   )

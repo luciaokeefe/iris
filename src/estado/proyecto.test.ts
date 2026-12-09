@@ -108,3 +108,22 @@ describe('libros: cantidad de páginas', () => {
     expect(estado().aviso).toContain('página en blanco')
   })
 })
+
+describe('borrar fotos cargadas', () => {
+  it('saca la foto de la lista y deja vacíos los marcos que la usaban; deshacer la devuelve', () => {
+    estado().agregarFotos([
+      { id: 'a', nombre: 'a', ancho: 10, alto: 10 },
+      { id: 'b', nombre: 'b', ancho: 10, alto: 10 },
+    ])
+    estado().asignarFoto(3, 'a')
+    vi.advanceTimersByTime(2000)
+    estado().borrarFotoCargada('a')
+    const p = estado().proyecto
+    expect(p.fotos.map((f) => f.id)).toEqual(['b'])
+    expect(p.paginas.some((pg) => pg.marcos.some((m) => m.fotoId === 'a'))).toBe(false)
+    expect(p.paginas[1].marcos[0].fotoId).toBe('b')
+    estado().deshacer()
+    expect(estado().proyecto.paginas[0].marcos[0].fotoId).toBe('a')
+    expect(estado().proyecto.paginas[3].marcos[0].fotoId).toBe('a')
+  })
+})

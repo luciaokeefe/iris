@@ -1,4 +1,4 @@
-import { createStore, del, get, set } from 'idb-keyval'
+import { createStore, del, get, keys, set } from 'idb-keyval'
 
 /** Todo queda en el dispositivo, en IndexedDB. Nada se manda a ningún servidor. */
 // Se abren recién cuando se usan, así los tests (que corren sin navegador) pueden importar este archivo.
@@ -12,6 +12,18 @@ export const leerProyecto = <T>(id: string) => get<T>(id, proyectos())
 
 export const guardarFoto = (id: string, blob: Blob) => set(id, blob, fotos())
 export const borrarFoto = (id: string) => del(id, fotos())
+
+/**
+ * Borra del dispositivo las fotos que ya no usa ningún proyecto. Se corre al abrir la app y no al
+ * borrar, así "deshacer" puede devolver una foto recién borrada mientras la app sigue abierta.
+ * Cuando haya varios proyectos (Mis proyectos), pasar las fotos de todos.
+ */
+export async function limpiarFotosSinUso(enUso: Set<string>): Promise<number> {
+  const guardadas = (await keys(fotos())) as string[]
+  const sobran = guardadas.filter((id) => !enUso.has(id))
+  await Promise.all(sobran.map((id) => del(id, fotos())))
+  return sobran.length
+}
 
 const urls = new Map<string, Promise<string>>()
 

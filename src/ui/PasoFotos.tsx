@@ -4,8 +4,7 @@ import {
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
-  closestCenter,
-  useDraggable,
+  pointerWithin,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -19,11 +18,12 @@ import { paginaVacia } from '../core/pagina'
 import { diagramaDe, fotoPorId, useProyecto, type Foto, type Pagina } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { ACEPTA, importarFoto } from '../fotos/importar'
-import { Boton, Titulo, useUrlFoto } from './comunes'
+import { confirmarBorrado, FotoDeBandeja, Miniatura, Tacho } from './Bandeja'
+import { Boton, Titulo } from './comunes'
 import { PaginaSvg } from './PaginaSvg'
 
 export function PasoFotos() {
-  const { proyecto, agregarFotos, asignarFoto, moverPagina, activarPagina, irA, cambiarCantidad } = useProyecto()
+  const { proyecto, agregarFotos, asignarFoto, moverPagina, activarPagina, irA, cambiarCantidad, borrarFotoCargada } = useProyecto()
   const formato = buscarFormato(proyecto.formatoId)
   const d = diagramaDe(proyecto)
   const medida = { ancho: d.pagina.ancho, alto: d.pagina.alto }
@@ -67,6 +67,7 @@ export function PasoFotos() {
     setArrastrando(null)
     const de = String(e.active.id)
     const a = e.over ? String(e.over.id) : null
+    if (a === 'tacho' && de.startsWith('foto:')) return borrar(de.slice(5))
     if (!a?.startsWith('pag:')) return
     const hasta = proyecto.paginas.findIndex((p) => `pag:${p.id}` === a)
     if (de.startsWith('foto:')) asignarFoto(hasta, de.slice(5))
@@ -74,6 +75,12 @@ export function PasoFotos() {
       const desde = proyecto.paginas.findIndex((p) => `pag:${p.id}` === de)
       if (desde !== hasta) moverPagina(desde, hasta)
     }
+  }
+
+  function borrar(fotoId: string) {
+    if (!confirmarBorrado(proyecto, fotoId)) return
+    borrarFotoCargada(fotoId)
+    setElegida(null)
   }
 
   function tocarPagina(i: number) {
@@ -107,14 +114,23 @@ export function PasoFotos() {
         <p className="mb-4 bg-coral px-3 py-2 text-[13px] text-coral-texto">No pude abrir: {fallidas.join(', ')}. Probá exportarlas como JPG.</p>
       )}
 
-      <DndContext sensors={sensores} collisionDetection={closestCenter} onDragStart={(e: DragStartEvent) => setArrastrando(String(e.active.id))} onDragEnd={alTerminar} onDragCancel={() => setArrastrando(null)}>
+      <DndContext sensors={sensores} collisionDetection={pointerWithin} onDragStart={(e: DragStartEvent) => setArrastrando(String(e.active.id))} onDragEnd={alTerminar} onDragCancel={() => setArrastrando(null)}>
         {proyecto.fotos.length > 0 && (
           <div className="mb-5">
             <p className="versalitas mb-2 text-[11px] text-tinta-2">Tus fotos · tocá una y después una página, o arrastrala</p>
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
+            <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-2">
               {proyecto.fotos.map((f) => (
-                <FotoArrastrable key={f.id} foto={f} elegida={elegida === f.id} alTocar={() => setElegida(elegida === f.id ? null : f.id)} />
+                <FotoDeBandeja key={f.id} foto={f} elegida={elegida === f.id} alTocar={() => setElegida(elegida === f.id ? null : f.id)} alBorrar={() => borrar(f.id)} />
               ))}
+            </div>
+            <div className="min-h-14">
+              {arrastrando?.startsWith('foto:') ? (
+                <Tacho visible />
+              ) : (
+                <p className="text-[12px] text-tinta-2">
+                  {elegida ? 'Tocá una página para ponerla ahí, o el tachito para borrarla.' : 'Para borrar una foto, tocala y usá el tachito, o arrastrala al tacho que aparece acá.'}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -169,29 +185,6 @@ export function PasoFotos() {
         </Boton>
       </div>
     </section>
-  )
-}
-
-function Miniatura({ foto, className = '' }: { foto: Foto; className?: string }) {
-  const url = useUrlFoto(foto.id)
-  return <div className={`aspect-square bg-papel-2 bg-cover bg-center ${className}`} style={url ? { backgroundImage: `url(${url})` } : undefined} />
-}
-
-function FotoArrastrable({ foto, elegida, alTocar }: { foto: Foto; elegida: boolean; alTocar: () => void }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `foto:${foto.id}` })
-  return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      onClick={alTocar}
-      aria-label={`Foto ${foto.nombre}`}
-      className={`shrink-0 touch-manipulation ${isDragging ? 'opacity-30' : ''} ${elegida ? 'outline-2 outline-offset-2 outline-coral' : ''}`}
-      {...listeners}
-      {...attributes}
-      aria-pressed={elegida}
-    >
-      <Miniatura foto={foto} className="w-16" />
-    </button>
   )
 }
 

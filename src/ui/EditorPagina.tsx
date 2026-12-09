@@ -13,6 +13,11 @@ interface Props {
   alSeleccionar: (s: Seleccion) => void
   alAjustarFoto: (marcoId: string, a: Ajuste) => void
   alMoverTexto: (textoId: string, x: number, y: number) => void
+  /** La X sobre lo elegido: saca la foto del marco o borra el texto. */
+  alQuitarFoto: (marcoId: string) => void
+  alBorrarTexto: (textoId: string) => void
+  /** Marco donde se va a soltar una foto que se está arrastrando. */
+  resaltado?: string | null
 }
 
 type Gesto =
@@ -26,7 +31,7 @@ const limitar = (v: number) => Math.min(100, Math.max(0, v))
  * La página en grande, para tocarla: un toque elige un marco o un texto, arrastrar mueve la foto
  * (o el texto) y pellizcar con dos dedos hace zoom en la foto elegida.
  */
-export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccionar, alAjustarFoto, alMoverTexto }: Props) {
+export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccionar, alAjustarFoto, alMoverTexto, alQuitarFoto, alBorrarTexto, resaltado }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const punteros = useRef(new Map<number, { x: number; y: number }>())
   const gesto = useRef<Gesto>(null)
@@ -38,6 +43,14 @@ export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccio
   const marcoSel = seleccion?.tipo === 'marco' ? pagina.marcos.find((m) => m.id === seleccion.id) : undefined
 
   function onPointerDown(e: PE<SVGSVGElement>) {
+    const x = (e.target as Element).closest('[data-quitar-foto],[data-borrar-texto]')
+    if (x) {
+      const marcoId = x.getAttribute('data-quitar-foto')
+      const textoId = x.getAttribute('data-borrar-texto')
+      if (marcoId) alQuitarFoto(marcoId)
+      if (textoId) alBorrarTexto(textoId)
+      return
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
     punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (punteros.current.size === 2) {
@@ -122,12 +135,16 @@ export function EditorPagina({ pagina, fotos, ancho, alto, seleccion, alSeleccio
       fotos={fotos}
       ancho={ancho}
       alto={alto}
+      ayudas
+      resaltado={resaltado}
+      data-editor
       className="touch-none cursor-grab border border-linea active:cursor-grabbing"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       extra={<MarcaSeleccion svg={svg} pagina={pagina} ancho={ancho} alto={alto} seleccion={seleccion} />}
+      aria-label="Página para editar"
     />
   )
 }
@@ -145,15 +162,39 @@ function MarcaSeleccion({ svg, pagina, ancho, alto, seleccion }: { svg: React.Re
     setCaja({ x: b.x, y: b.y, w: b.width, h: b.height })
   }, [svg, seleccion, pagina])
 
+  const radio = Math.min(ancho, alto) * 0.055
   if (seleccion?.tipo === 'marco') {
     const m = pagina.marcos.find((x) => x.id === seleccion.id)
     if (!m) return null
     const r = ubicarMarco(m, ancho, alto).rect
-    return <rect x={r.x + grosor / 2} y={r.y + grosor / 2} width={r.w - grosor} height={r.h - grosor} fill="none" stroke="var(--coral)" strokeWidth={grosor} pointerEvents="none" />
+    return (
+      <>
+        <rect x={r.x + grosor / 2} y={r.y + grosor / 2} width={r.w - grosor} height={r.h - grosor} fill="none" stroke="var(--coral)" strokeWidth={grosor} pointerEvents="none" />
+        {m.fotoId && <BotonX x={r.x + r.w - radio * 1.3} y={r.y + radio * 1.3} radio={radio} atributo={{ 'data-quitar-foto': m.id }} etiqueta="Sacar la foto de este marco" />}
+      </>
+    )
   }
-  if (caja) {
+  if (caja && seleccion?.tipo === 'texto') {
     const p = grosor * 1.5
-    return <rect x={caja.x - p} y={caja.y - p} width={caja.w + 2 * p} height={caja.h + 2 * p} fill="none" stroke="var(--coral)" strokeWidth={grosor} strokeDasharray={`${grosor * 3} ${grosor * 2}`} pointerEvents="none" />
+    return (
+      <>
+        <rect x={caja.x - p} y={caja.y - p} width={caja.w + 2 * p} height={caja.h + 2 * p} fill="none" stroke="var(--coral)" strokeWidth={grosor} strokeDasharray={`${grosor * 3} ${grosor * 2}`} pointerEvents="none" />
+        <BotonX x={Math.min(caja.x + caja.w + p, ancho - radio)} y={Math.max(caja.y - p, radio)} radio={radio} atributo={{ 'data-borrar-texto': seleccion.id }} etiqueta="Borrar este texto" />
+      </>
+    )
   }
   return null
+}
+
+/** Círculo coral con una X, para sacar lo que está elegido. */
+function BotonX({ x, y, radio, atributo, etiqueta }: { x: number; y: number; radio: number; atributo: Record<string, string>; etiqueta: string }) {
+  const brazo = radio * 0.42
+  return (
+    <g {...atributo} role="button" aria-label={etiqueta} style={{ cursor: 'pointer' }}>
+      {/* Área de toque más grande que el dibujo, para el dedo. */}
+      <circle cx={x} cy={y} r={radio * 1.6} fill="transparent" />
+      <circle cx={x} cy={y} r={radio} fill="var(--coral)" stroke="#fff" strokeWidth={radio * 0.12} />
+      <path d={`M ${x - brazo} ${y - brazo} L ${x + brazo} ${y + brazo} M ${x + brazo} ${y - brazo} L ${x - brazo} ${y + brazo}`} stroke="#fff" strokeWidth={radio * 0.22} strokeLinecap="round" />
+    </g>
+  )
 }

@@ -1,21 +1,35 @@
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core'
 import { useCallback, useEffect, useState } from 'react'
 import { FUENTES } from '../core/fuentes'
 import { MARGEN_MAX, PLANTILLAS, ubicarMarco, type Alineacion, type Forma, type Marco, type PlantillaId, type Texto } from '../core/pagina'
 import { AJUSTE_INICIAL, ZOOM_MAX, calcularRecorte, dpiEfectivo, type Ajuste } from '../core/recorte'
 import { diagramaDe, fotoPorId, useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
+import { confirmarBorrado, FotoDeBandeja, Miniatura, puntero, Tacho } from './Bandeja'
 import { Boton, Titulo, useUrlFoto } from './comunes'
 import { EditorPagina } from './EditorPagina'
 import { PaginaSvg } from './PaginaSvg'
 
 type Pestana = 'foto' | 'marco' | 'texto' | 'pagina'
 
+// Página va primero: primero se elige cómo es la página (cuántas fotos, fondo) y después se ajusta.
 const PESTANAS: { id: Pestana; nombre: string }[] = [
+  { id: 'pagina', nombre: 'Página' },
   { id: 'foto', nombre: 'Foto' },
   { id: 'marco', nombre: 'Marco' },
   { id: 'texto', nombre: 'Texto' },
-  { id: 'pagina', nombre: 'Página' },
 ]
+
+/** Qué marco del editor (o el tacho) hay debajo de un punto de la pantalla. */
+function destinoEn(punto: { x: number; y: number } | null): { marcoId?: string; editor: boolean } {
+  if (!punto) return { editor: false }
+  for (const el of document.elementsFromPoint(punto.x, punto.y)) {
+    if (!el.closest('[data-editor]')) continue
+    const marco = el.closest('[data-marco]')?.getAttribute('data-marco')
+    return { marcoId: marco ?? undefined, editor: true }
+  }
+  return { editor: false }
+}
 
 const RAPIDOS: { etiqueta: string; cambio: Partial<Ajuste> }[] = [
   { etiqueta: 'Centro', cambio: { x: 50, y: 50 } },
@@ -44,7 +58,7 @@ const COLORES = [
 
 export function PasoAjuste() {
   const s = useProyecto()
-  const { proyecto, paginaActiva, seleccion, seleccionar, activarPagina, irA } = s
+  const { proyecto, paginaActiva, seleccion, seleccionar, activarPagina, irA, asignarFoto, borrarFotoCargada, borrarTexto } = s
   const formato = buscarFormato(proyecto.formatoId)
   const total = proyecto.paginas.length
   const i = Math.min(paginaActiva, total - 1)
@@ -52,20 +66,53 @@ export function PasoAjuste() {
   const pw = d.pagina.ancho
   const ph = d.pagina.alto
   const pagina = proyecto.paginas[i]
-  const [pestana, setPestana] = useState<Pestana>('foto')
+  const [pestana, setPestana] = useState<Pestana>('pagina')
+  const [arrastrando, setArrastrando] = useState<string | null>(null)
+  const [resaltado, setResaltado] = useState<string | null>(null)
+  const [elegida, setElegida] = useState<string | null>(null)
+  const sensores = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }))
 
   // Si no hay nada elegido, queda elegido el primer marco de la página.
   const marco = (seleccion?.tipo === 'marco' && pagina.marcos.find((m) => m.id === seleccion.id)) || (seleccion ? undefined : pagina.marcos[0])
   const texto = seleccion?.tipo === 'texto' ? pagina.textos.find((t) => t.id === seleccion.id) : undefined
   const foto = marco ? fotoPorId(proyecto, marco.fotoId) : null
 
-  // Al cambiar de página no queda ningún texto elegido: volver a la pestaña de la foto.
-  useEffect(() => setPestana((p) => (p === 'texto' ? 'foto' : p)), [i])
+  // Al cambiar de página no queda ningún texto elegido: volver a la pestaña Página.
+  useEffect(() => setPestana((p) => (p === 'texto' ? 'pagina' : p)), [i])
 
+  // Tocar un texto lleva a la pestaña Texto; tocar una foto, a la pestaña Foto.
   useEffect(() => {
     if (seleccion?.tipo === 'texto') setPestana('texto')
-    else if (seleccion?.tipo === 'marco') setPestana((p) => (p === 'texto' ? 'foto' : p))
+    else if (seleccion?.tipo === 'marco') setPestana((p) => (p === 'texto' || p === 'pagina' ? 'foto' : p))
   }, [seleccion])
+
+  /** Poner una foto de "Tus fotos" en la página: en el marco indicado, o en el elegido, o en el primero vacío. */
+  function ponerFoto(fotoId: string, marcoId?: string) {
+    const destino = marcoId ?? (seleccion?.tipo === 'marco' ? seleccion.id : pagina.marcos.find((m) => !m.fotoId)?.id ?? marco?.id)
+    asignarFoto(i, fotoId, destino)
+    const nuevo = destino ?? useProyecto.getState().proyecto.paginas[i].marcos[0]?.id
+    if (nuevo) seleccionar({ tipo: 'marco', id: nuevo })
+    setElegida(null)
+  }
+
+  function borrar(fotoId: string) {
+    if (!confirmarBorrado(proyecto, fotoId)) return
+    borrarFotoCargada(fotoId)
+    setElegida(null)
+  }
+
+  function alMover(e: DragMoveEvent) {
+    setResaltado(destinoEn(puntero(e)).marcoId ?? null)
+  }
+
+  function alSoltar(e: DragEndEvent) {
+    setArrastrando(null)
+    setResaltado(null)
+    const fotoId = String(e.active.id).replace(/^foto:/, '')
+    if (e.over?.id === 'tacho') return borrar(fotoId)
+    const d = destinoEn(puntero(e))
+    if (d.editor) ponerFoto(fotoId, d.marcoId)
+  }
 
   const ajustarFoto = useCallback((id: string, a: Ajuste) => useProyecto.getState().ajustarFoto(useProyecto.getState().paginaActiva, id, a), [])
   const moverTexto = useCallback((id: string, x: number, y: number) => useProyecto.getState().cambiarTexto(useProyecto.getState().paginaActiva, id, { x, y }), [])
@@ -80,7 +127,7 @@ export function PasoAjuste() {
     <section>
       <Titulo detalle="Tocá la foto o el texto para elegirlo. Arrastrá para moverlo y pellizcá para acercar la foto.">Ajustá cada página</Titulo>
 
-      <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-2">
+      <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-2" aria-label="Páginas">
         {proyecto.paginas.map((p, j) => (
           <button key={p.id} type="button" onClick={() => activarPagina(j)} className="w-12 shrink-0 text-left" aria-pressed={j === i} aria-label={formato.nombrePagina(j, total)}>
             <div className={`border ${j === i ? 'border-coral outline outline-coral' : 'border-linea'}`}>
@@ -91,23 +138,75 @@ export function PasoAjuste() {
         ))}
       </div>
 
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="text-[18px] font-medium">{formato.nombrePagina(i, total)}</h3>
-        {dpi !== null && <AvisoDpi dpi={dpi} />}
-      </div>
+      <DndContext
+        sensors={sensores}
+        collisionDetection={pointerWithin}
+        onDragStart={(e) => setArrastrando(String(e.active.id))}
+        onDragMove={alMover}
+        onDragEnd={alSoltar}
+        onDragCancel={() => {
+          setArrastrando(null)
+          setResaltado(null)
+        }}
+      >
+        <div className="mb-4 border-y border-linea py-3">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <p className="versalitas text-[11px] text-tinta-2">Tus fotos</p>
+            <button type="button" onClick={() => irA(2)} className="versalitas text-[11px] text-coral">
+              Subir más
+            </button>
+          </div>
+          {proyecto.fotos.length ? (
+            <>
+              <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-1">
+                {proyecto.fotos.map((f) => (
+                  <FotoDeBandeja
+                    key={f.id}
+                    foto={f}
+                    elegida={elegida === f.id}
+                    alTocar={() => (elegida === f.id ? ponerFoto(f.id) : setElegida(f.id))}
+                    alBorrar={() => borrar(f.id)}
+                  />
+                ))}
+              </div>
+              <div className="mt-1 min-h-14">
+                {arrastrando ? (
+                  <Tacho visible />
+                ) : (
+                  <p className="text-[12px] text-tinta-2">
+                    {elegida ? 'Tocala otra vez para ponerla en el marco elegido, o tocá el tachito para borrarla.' : 'Arrastrá una foto a un marco de la página, o tocala dos veces para ponerla en el marco elegido. Para borrarla, arrastrala al tacho que aparece acá.'}
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-[13px] text-tinta-2">Todavía no subiste fotos.</p>
+          )}
+        </div>
 
-      <div className="mx-auto max-w-[230px] sm:max-w-[320px]">
-        <EditorPagina
-          pagina={pagina}
-          fotos={proyecto.fotos}
-          ancho={pw}
-          alto={ph}
-          seleccion={seleccion ?? (marco ? { tipo: 'marco', id: marco.id } : null)}
-          alSeleccionar={seleccionar}
-          alAjustarFoto={ajustarFoto}
-          alMoverTexto={moverTexto}
-        />
-      </div>
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="text-[18px] font-medium">{formato.nombrePagina(i, total)}</h3>
+          {dpi !== null && <AvisoDpi dpi={dpi} />}
+        </div>
+
+        <div className="mx-auto max-w-[230px] sm:max-w-[320px]">
+          <EditorPagina
+            pagina={pagina}
+            fotos={proyecto.fotos}
+            ancho={pw}
+            alto={ph}
+            seleccion={seleccion ?? (marco ? { tipo: 'marco', id: marco.id } : null)}
+            alSeleccionar={seleccionar}
+            alAjustarFoto={ajustarFoto}
+            alMoverTexto={moverTexto}
+            alQuitarFoto={(id) => asignarFoto(i, null, id)}
+            alBorrarTexto={(id) => borrarTexto(i, id)}
+            resaltado={resaltado}
+          />
+        </div>
+
+        <DragOverlay>{arrastrando && fotoPorId(proyecto, arrastrando.replace(/^foto:/, '')) && <Miniatura foto={fotoPorId(proyecto, arrastrando.replace(/^foto:/, ''))!} className="w-16 opacity-90 shadow-lg" />}</DragOverlay>
+      </DndContext>
 
       <div className="mt-3 grid grid-cols-2 gap-2 whitespace-nowrap">
         <Boton variante="chico" disabled={i === 0} onClick={() => activarPagina(i - 1)}>
