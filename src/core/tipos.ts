@@ -90,16 +90,8 @@ export interface Formato {
   /** Nombre visible de una página: "Tapa", "Contratapa" o "Pág. 3". */
   nombrePagina(indice: number, total: number): string
   /**
-   * Cómo se lee armado, para el paso Ojear. 'libro': se pasan hojas (pliegos de a dos páginas).
-   * 'tira': se despliega entero y se lee de corrido (acordeón panorámico).
+   * Medida exacta de la página en mm. Si está, las páginas no se estiran a la hoja: van centradas, con
+   * sangrado y marcas de corte alrededor, y se recortan (también impresas en casa).
    */
-  vista?: 'libro' | 'tira'
-  /** Para 'libro': los pliegos al ojear. Si no está, tapa sola, pares lado a lado y contratapa sola. */
-  lectura?(total: number): { paginas: [number | null, number | null]; disposicion: 'horizontal' | 'vertical' }[]
-  /** El dorso se imprime solo si tiene algo (si no, sale a una sola cara). */
-  dorsoOpcional?: boolean
-  /** Permite fotos panorámicas que siguen en los paneles de al lado. */
-  panoramica?: boolean
-  /** Si está, el formato todavía se está verificando: se muestra este aviso. */
-  enPrueba?: string
+  paginaFija?: { ancho: number; alto: number }
 }

@@ -11,12 +11,11 @@ import {
   type Texto,
 } from '../core/pagina'
 import { GROSOR_HOJA_MM } from '../core/cuadernillos'
-import type { Panorama } from '../core/panorama'
 import { diagramar, type Diagrama } from '../core/geometria'
 import { paginaVacia } from '../core/pagina'
 import { AJUSTE_INICIAL, normalizarAjuste, type Ajuste } from '../core/recorte'
 import type { Donde, Formato, HojaId } from '../core/tipos'
-import { buscarFormato } from '../formatos'
+import { buscarFormato, existeFormato } from '../formatos'
 import { guardarProyecto, leerProyecto, limpiarFotosSinUso } from './almacen'
 
 export type { Pagina } from '../core/pagina'
@@ -51,8 +50,6 @@ export interface Proyecto {
   fotos: Foto[]
   impresion: Impresion
   encuadernacion: Encuadernacion
-  /** Fotos que siguen en varias páginas seguidas (acordeón de 6 tiras). */
-  panoramas: Panorama[]
   creado: number
   modificado: number
 }
@@ -71,7 +68,6 @@ export function proyectoNuevo(formatoId = 'fanzine-8'): Proyecto {
     fotos: [],
     impresion: { donde: 'casa', hoja: 'A4', copias: 1, color: true, marcarDobleces: false },
     encuadernacion: { hojasPorCuadernillo: 0, corrimiento: false },
-    panoramas: [],
     creado: ahora,
     modificado: ahora,
   }
@@ -97,10 +93,6 @@ interface Estado {
   asignarFoto(pagina: number, fotoId: string | null, marcoId?: string): void
   /** Saca la foto de la lista de fotos cargadas y deja vacíos los marcos que la usaban. */
   borrarFotoCargada(fotoId: string): void
-  crearPanorama(desde: number, cantidad: number): void
-  quitarPanorama(id: string): void
-  ajustarPanorama(id: string, cambio: Partial<Ajuste>): void
-  fotoPanorama(id: string, fotoId: string | null): void
   moverPagina(desde: number, hasta: number): void
   ajustarFoto(pagina: number, marcoId: string, cambio: Partial<Ajuste>): void
   cambiarMarco(pagina: number, marcoId: string, cambio: Partial<Omit<Marco, 'id' | 'ajuste'>>): void
@@ -186,10 +178,9 @@ export const useProyecto = create<Estado>((set, get) => {
     elegirFormato: (id) => {
       let agregadas = 0
       cambiar('formato', (p) => {
-        const formato = buscarFormato(id)
-        const r = completarPaginas(p.paginas, formato)
+        const r = completarPaginas(p.paginas, buscarFormato(id))
         agregadas = r.agregadas
-        return { ...p, formatoId: id, paginas: r.paginas, panoramas: formato.panoramica ? p.panoramas.filter((x) => x.desde + x.cantidad <= r.paginas.length) : [] }
+        return { ...p, formatoId: id, paginas: r.paginas }
       })
       if (agregadas && buscarFormato(id).cuadernillos && get().proyecto.paginas.length > 8) set({ aviso: avisoBlancas(agregadas) })
     },
@@ -248,7 +239,7 @@ export const useProyecto = create<Estado>((set, get) => {
         if (!formato.paginasVariables) return p
         const r = completarPaginas(p.paginas.filter((_, j) => j !== i), formato)
         agregadas = r.agregadas
-        return { ...p, paginas: r.paginas, panoramas: [] }
+        return { ...p, paginas: r.paginas }
       })
       set({ seleccion: null, paginaActiva: Math.min(i, get().proyecto.paginas.length - 1) })
       if (agregadas) set({ aviso: 'Agregué una página en blanco antes de la contratapa para mantener un múltiplo de 4.' })
@@ -257,22 +248,8 @@ export const useProyecto = create<Estado>((set, get) => {
       cambiar(`borrar-foto-${fotoId}`, (p) => ({
         ...p,
         fotos: p.fotos.filter((f) => f.id !== fotoId),
-        panoramas: p.panoramas.map((x) => (x.fotoId === fotoId ? { ...x, fotoId: null } : x)),
         paginas: p.paginas.map((pg) => ({ ...pg, marcos: pg.marcos.map((m) => (m.fotoId === fotoId ? { ...m, fotoId: null, ajuste: { ...AJUSTE_INICIAL } } : m)) })),
       })),
-    crearPanorama: (desde, cantidad) =>
-      cambiar(`panorama-${Date.now()}`, (p) => {
-        const hasta = desde + cantidad
-        // La foto de la panorámica es la primera que haya en esas páginas.
-        const fotoId = p.paginas.slice(desde, hasta).flatMap((pg) => pg.marcos.map((m) => m.fotoId)).find((f) => f) ?? null
-        const otras = p.panoramas.filter((x) => x.desde + x.cantidad <= desde || x.desde >= hasta)
-        return { ...p, panoramas: [...otras, { id: crypto.randomUUID(), desde, cantidad, fotoId, ajuste: { ...AJUSTE_INICIAL } }] }
-      }),
-    quitarPanorama: (id) => cambiar(`panorama-quitar-${id}`, (p) => ({ ...p, panoramas: p.panoramas.filter((x) => x.id !== id) })),
-    ajustarPanorama: (id, cambio) =>
-      cambiar(`panorama-ajuste-${id}`, (p) => ({ ...p, panoramas: p.panoramas.map((x) => (x.id === id ? { ...x, ajuste: normalizarAjuste(cambio, x.ajuste) } : x)) })),
-    fotoPanorama: (id, fotoId) =>
-      cambiar(`panorama-foto-${Date.now()}`, (p) => ({ ...p, panoramas: p.panoramas.map((x) => (x.id === id ? { ...x, fotoId, ajuste: { ...AJUSTE_INICIAL } } : x)) })),
     asignarFoto: (i, fotoId, marcoId) =>
       cambiar(`asignar-${Date.now()}`, (p) =>
         enPagina(i, (pg) => {
@@ -286,9 +263,7 @@ export const useProyecto = create<Estado>((set, get) => {
         const paginas = [...p.paginas]
         const [movida] = paginas.splice(desde, 1)
         paginas.splice(hasta, 0, movida)
-        // Una panorámica depende de que sus páginas estén seguidas: si se mueve una, se deshace.
-        const afectada = (x: Panorama) => [desde, hasta].some((i) => i >= x.desde && i < x.desde + x.cantidad)
-        return { ...p, paginas, panoramas: p.panoramas.filter((x) => !afectada(x)) }
+        return { ...p, paginas }
       })
       if (get().paginaActiva === desde) set({ paginaActiva: hasta })
     },
@@ -333,11 +308,16 @@ export const useProyecto = create<Estado>((set, get) => {
 })
 
 export function migrarProyecto(p: Proyecto): Proyecto {
+  // Si el formato ya no existe (por ejemplo, los acordeones que se sacaron), pasa a Libro A5, que acepta
+  // cualquier cantidad de páginas: no se pierde ninguna.
+  if (!existeFormato(p.formatoId)) {
+    const paginas = completarPaginas(p.paginas.map(migrarPagina), buscarFormato('libro-a5')).paginas
+    p = { ...p, formatoId: 'libro-a5', paginas }
+  }
   return {
     ...p,
     paginas: p.paginas.map(migrarPagina),
     encuadernacion: p.encuadernacion ?? { hojasPorCuadernillo: 0, corrimiento: false },
-    panoramas: p.panoramas ?? [],
   }
 }
 

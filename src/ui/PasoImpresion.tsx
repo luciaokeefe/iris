@@ -53,7 +53,7 @@ export function PasoImpresion() {
     <section>
       <Titulo>¿Dónde lo vas a imprimir?</Titulo>
       <div className="grid grid-cols-2 gap-2">
-        <Opcion activa={imp.donde === 'casa'} onClick={() => configurarImpresion({ donde: 'casa' })} titulo="En casa" detalle="Ocupa la hoja entera. La impresora deja un borde blanco finito." />
+        <Opcion activa={imp.donde === 'casa'} onClick={() => configurarImpresion({ donde: 'casa' })} titulo="En casa" detalle={formato.paginaFija ? 'Con sangrado y marcas para recortar cada pliego.' : 'Ocupa la hoja entera. La impresora deja un borde blanco finito.'} />
         <Opcion activa={imp.donde === 'imprenta'} onClick={() => configurarImpresion({ donde: 'imprenta' })} titulo="En una imprenta" detalle="Con sangrado y marcas de corte para un corte limpio." />
       </div>
 
@@ -177,7 +177,6 @@ export function PasoImpresion() {
       </details>
 
       <div className="mt-8 border-t border-linea pt-4">
-        {formato.enPrueba && <p className="mb-3 bg-rosa px-2.5 py-2 text-[13px] text-rosa-texto">{formato.enPrueba}</p>}
         <p className="mb-2 text-[13px] text-tinta-2">¿Primera vez con este formato? Imprimí la prueba (con las mismas páginas y cuadernillos que tu proyecto), doblala y fijate que los números queden en orden.</p>
         <Boton variante="chico" onClick={async () => {
             const { pdfDePrueba } = await import('../pdf/prueba')

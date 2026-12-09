@@ -20,7 +20,7 @@ interface OpcionesMarcas {
  * y los dobleces si se piden. En imprenta van afuera de la grilla, como marcas clásicas.
  */
 export function dibujarMarcas(page: PDFPage, d: Diagrama, op: OpcionesMarcas) {
-  if (d.donde === 'casa') {
+  if (!d.recorte) {
     for (const l of d.lineas) {
       if (l.tipo === 'doblez' && !op.dobleces) continue
       page.drawLine({
@@ -34,44 +34,42 @@ export function dibujarMarcas(page: PDFPage, d: Diagrama, op: OpcionesMarcas) {
     return
   }
 
-  const { area } = d
-  const lejos = SANGRADO + 1.5
-  const largo = 5
+  // En los formatos de medida fija los pliegos están más juntos: las marcas son un poco más cortas.
+  const lejos = SANGRADO + 1
+  const largo = d.bloques.length > 1 ? 2.5 : 5
   const linea = (x1: number, y1: number, x2: number, y2: number, color = NEGRO, dash?: number[]) =>
     page.drawLine({ start: { x: pt(x1), y: y(d, y1) }, end: { x: pt(x2), y: y(d, y2) }, thickness: 0.25, color, dashArray: dash })
+  const dentro = (b: { x: number; y: number; w: number; h: number }, px: number, py: number) =>
+    px >= b.x - 1e-6 && px <= b.x + b.w + 1e-6 && py >= b.y - 1e-6 && py <= b.y + b.h + 1e-6
 
-  // Marcas de corte en las cuatro esquinas, separadas del sangrado.
-  const xs = [area.x, area.x + area.w]
-  const ys = [area.y, area.y + area.h]
-  for (const cx of xs) {
-    const hacia = cx === area.x ? -1 : 1
-    for (const cy of ys) {
-      linea(cx + hacia * lejos, cy, cx + hacia * (lejos + largo), cy)
-    }
-  }
-  for (const cy of ys) {
-    const hacia = cy === area.y ? -1 : 1
+  for (const b of d.bloques) {
+    // Marcas de corte en las cuatro esquinas de cada pliego, separadas del sangrado.
+    const xs = [b.x, b.x + b.w]
+    const ys = [b.y, b.y + b.h]
     for (const cx of xs) {
-      linea(cx, cy + hacia * lejos, cx, cy + hacia * (lejos + largo))
+      const hacia = cx === b.x ? -1 : 1
+      for (const cy of ys) linea(cx + hacia * lejos, cy, cx + hacia * (lejos + largo), cy)
     }
-  }
+    for (const cy of ys) {
+      const hacia = cy === b.y ? -1 : 1
+      for (const cx of xs) linea(cx, cy + hacia * lejos, cx, cy + hacia * (lejos + largo))
+    }
 
-  // Cada corte y doblez interior se marca con una rayita afuera de la grilla, donde la línea toca el borde.
-  for (const l of d.lineas) {
-    const color = l.tipo === 'corte' ? CORAL : GRIS
-    const dash = l.tipo === 'doblez' ? [1.5, 1.5] : undefined
-    const vertical = Math.abs(l.x1 - l.x2) < 1e-6
-    if (vertical) {
-      if (Math.min(l.y1, l.y2) <= area.y + 1e-6) linea(l.x1, area.y - lejos, l.x1, area.y - lejos - largo, color, dash)
-      if (Math.max(l.y1, l.y2) >= area.y + area.h - 1e-6)
-        linea(l.x1, area.y + area.h + lejos, l.x1, area.y + area.h + lejos + largo, color, dash)
-    } else {
-      if (Math.min(l.x1, l.x2) <= area.x + 1e-6) linea(area.x - lejos, l.y1, area.x - lejos - largo, l.y1, color, dash)
-      if (Math.max(l.x1, l.x2) >= area.x + area.w - 1e-6)
-        linea(area.x + area.w + lejos, l.y1, area.x + area.w + lejos + largo, l.y1, color, dash)
+    // Cada corte y doblez interior se marca con una rayita afuera del pliego, donde la línea toca el borde.
+    for (const l of d.lineas) {
+      if (!dentro(b, (l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2)) continue
+      const color = l.tipo === 'corte' ? CORAL : GRIS
+      const dash = l.tipo === 'doblez' ? [1.5, 1.5] : undefined
+      const vertical = Math.abs(l.x1 - l.x2) < 1e-6
+      if (vertical) {
+        if (Math.min(l.y1, l.y2) <= b.y + 1e-6) linea(l.x1, b.y - lejos, l.x1, b.y - lejos - largo, color, dash)
+        if (Math.max(l.y1, l.y2) >= b.y + b.h - 1e-6) linea(l.x1, b.y + b.h + lejos, l.x1, b.y + b.h + lejos + largo, color, dash)
+      } else {
+        if (Math.min(l.x1, l.x2) <= b.x + 1e-6) linea(b.x - lejos, l.y1, b.x - lejos - largo, l.y1, color, dash)
+        if (Math.max(l.x1, l.x2) >= b.x + b.w - 1e-6) linea(b.x + b.w + lejos, l.y1, b.x + b.w + lejos + largo, l.y1, color, dash)
+      }
+      // Los cortes también van encima, finitos: así se ve hasta dónde llega cada uno.
+      if (l.tipo === 'corte') linea(l.x1, l.y1, l.x2, l.y2, CORAL)
     }
-    // Los cortes también van encima, finitos: así se ve hasta dónde llega cada uno (en el fanzine de 8 y
-    // en la serpentina hay cortes que llegan solo hasta la mitad).
-    if (l.tipo === 'corte') linea(l.x1, l.y1, l.x2, l.y2, CORAL)
   }
 }

@@ -14,13 +14,13 @@ import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useS
 import { CSS } from '@dnd-kit/utilities'
 import { useState, type DragEvent } from 'react'
 import { guardarFoto } from '../estado/almacen'
-import { paginaVaciaEn } from '../pdf/plan'
+import { paginaVacia } from '../core/pagina'
 import { diagramaDe, fotoPorId, useProyecto, type Foto, type Pagina } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { ACEPTA, importarFoto } from '../fotos/importar'
 import { confirmarBorrado, FotoDeBandeja, Miniatura, Tacho } from './Bandeja'
 import { Boton, Titulo } from './comunes'
-import { PaginaSvg, tramoVista, type TramoVista } from './PaginaSvg'
+import { PaginaSvg } from './PaginaSvg'
 
 export function PasoFotos() {
   const { proyecto, agregarFotos, asignarFoto, moverPagina, activarPagina, irA, cambiarCantidad, borrarFotoCargada } = useProyecto()
@@ -93,8 +93,7 @@ export function PasoFotos() {
     irA(3)
   }
 
-  // En el acordeón de 6 tiras el dorso es opcional: no cuenta como página vacía.
-  const vacias = proyecto.paginas.filter((_, i) => paginaVaciaEn(proyecto, i) && !(formato.dorsoOpcional && i >= proyecto.paginas.length / 2)).length
+  const vacias = proyecto.paginas.filter(paginaVacia).length
   const activa = arrastrando?.startsWith('foto:') ? fotoPorId(proyecto, arrastrando.slice(5)) : null
   const paginaActiva = arrastrando?.startsWith('pag:') ? proyecto.paginas.find((p) => `pag:${p.id}` === arrastrando) : null
 
@@ -160,7 +159,6 @@ export function PasoFotos() {
                 key={p.id}
                 pagina={p}
                 fotos={proyecto.fotos}
-                tramo={tramoVista(proyecto, i)}
                 etiqueta={formato.nombrePagina(i, proyecto.paginas.length)}
                 medida={medida}
                 resaltada={elegida !== null}
@@ -174,7 +172,7 @@ export function PasoFotos() {
           {activa && <Miniatura foto={activa} className="w-16 opacity-90" />}
           {paginaActiva && (
             <div className="w-20 opacity-90 outline outline-coral">
-              <PaginaSvg pagina={paginaActiva} fotos={proyecto.fotos} {...medida} tramo={tramoVista(proyecto, proyecto.paginas.indexOf(paginaActiva))} />
+              <PaginaSvg pagina={paginaActiva} fotos={proyecto.fotos} {...medida} />
             </div>
           )}
         </DragOverlay>
@@ -193,7 +191,6 @@ export function PasoFotos() {
 function PaginaOrdenable({
   pagina,
   fotos,
-  tramo,
   etiqueta,
   medida,
   resaltada,
@@ -201,7 +198,6 @@ function PaginaOrdenable({
 }: {
   pagina: Pagina
   fotos: Foto[]
-  tramo: TramoVista | null
   etiqueta: string
   medida: { ancho: number; alto: number }
   resaltada: boolean
@@ -212,7 +208,7 @@ function PaginaOrdenable({
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={isDragging ? 'opacity-30' : ''}>
       <button type="button" onClick={alTocar} className="block w-full touch-manipulation text-left" {...listeners} {...attributes}>
         <div className={`border ${isOver ? 'border-coral' : resaltada ? 'border-dashed border-coral' : 'border-linea'}`}>
-          <PaginaSvg pagina={pagina} fotos={fotos} {...medida} tramo={tramo} />
+          <PaginaSvg pagina={pagina} fotos={fotos} {...medida} />
         </div>
         <span className="mt-1 block text-[12px] text-tinta-2">{etiqueta}</span>
       </button>

@@ -2,14 +2,13 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSe
 import { useCallback, useEffect, useState } from 'react'
 import { FUENTES } from '../core/fuentes'
 import { MARGEN_MAX, PLANTILLAS, ubicarMarco, type Alineacion, type Forma, type Marco, type PlantillaId, type Texto } from '../core/pagina'
-import { recorteDeTramo } from '../core/panorama'
 import { AJUSTE_INICIAL, ZOOM_MAX, calcularRecorte, dpiEfectivo, type Ajuste } from '../core/recorte'
 import { diagramaDe, fotoPorId, useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { confirmarBorrado, FotoDeBandeja, Miniatura, puntero, Tacho } from './Bandeja'
 import { Boton, Titulo, useUrlFoto } from './comunes'
 import { EditorPagina } from './EditorPagina'
-import { PaginaSvg, tramoVista } from './PaginaSvg'
+import { PaginaSvg } from './PaginaSvg'
 
 type Pestana = 'foto' | 'marco' | 'texto' | 'pagina'
 
@@ -73,11 +72,8 @@ export function PasoAjuste() {
   const [elegida, setElegida] = useState<string | null>(null)
   const sensores = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }))
 
-  // Página que es parte de una foto panorámica: su único "marco" es la panorámica entera.
-  const tramo = tramoVista(proyecto, i)
-  const idPano = tramo ? `pano:${tramo.id}` : null
   // Si no hay nada elegido, queda elegido el primer marco de la página.
-  const marco = tramo ? undefined : (seleccion?.tipo === 'marco' && pagina.marcos.find((m) => m.id === seleccion.id)) || (seleccion ? undefined : pagina.marcos[0])
+  const marco = (seleccion?.tipo === 'marco' && pagina.marcos.find((m) => m.id === seleccion.id)) || (seleccion ? undefined : pagina.marcos[0])
   const texto = seleccion?.tipo === 'texto' ? pagina.textos.find((t) => t.id === seleccion.id) : undefined
   const foto = marco ? fotoPorId(proyecto, marco.fotoId) : null
 
@@ -92,12 +88,6 @@ export function PasoAjuste() {
 
   /** Poner una foto de "Tus fotos" en la página: en el marco indicado, o en el elegido, o en el primero vacío. */
   function ponerFoto(fotoId: string, marcoId?: string) {
-    if (tramo) {
-      useProyecto.getState().fotoPanorama(tramo.id, fotoId)
-      seleccionar({ tipo: 'marco', id: `pano:${tramo.id}` })
-      setElegida(null)
-      return
-    }
     const destino = marcoId ?? (seleccion?.tipo === 'marco' ? seleccion.id : pagina.marcos.find((m) => !m.fotoId)?.id ?? marco?.id)
     asignarFoto(i, fotoId, destino)
     const nuevo = destino ?? useProyecto.getState().proyecto.paginas[i].marcos[0]?.id
@@ -124,18 +114,11 @@ export function PasoAjuste() {
     if (d.editor) ponerFoto(fotoId, d.marcoId)
   }
 
-  const ajustarFoto = useCallback((id: string, a: Ajuste) => {
-    const st = useProyecto.getState()
-    if (id.startsWith('pano:')) st.ajustarPanorama(id.slice(5), a)
-    else st.ajustarFoto(st.paginaActiva, id, a)
-  }, [])
+  const ajustarFoto = useCallback((id: string, a: Ajuste) => useProyecto.getState().ajustarFoto(useProyecto.getState().paginaActiva, id, a), [])
   const moverTexto = useCallback((id: string, x: number, y: number) => useProyecto.getState().cambiarTexto(useProyecto.getState().paginaActiva, id, { x, y }), [])
 
   let dpi: number | null = null
-  if (tramo?.foto) {
-    const r = recorteDeTramo({ w: tramo.foto.ancho, h: tramo.foto.alto }, pw, ph, { panorama: { id: tramo.id, desde: 0, cantidad: tramo.cantidad, fotoId: tramo.foto.id, ajuste: tramo.ajuste }, indice: tramo.indice })
-    dpi = dpiEfectivo(r, { w: pw, h: ph })
-  } else if (marco && foto) {
+  if (marco && foto) {
     const r = ubicarMarco(marco, pw, ph).rect
     dpi = dpiEfectivo(calcularRecorte({ w: foto.ancho, h: foto.alto }, { w: r.w, h: r.h }, marco.ajuste), { w: r.w, h: r.h })
   }
@@ -148,7 +131,7 @@ export function PasoAjuste() {
         {proyecto.paginas.map((p, j) => (
           <button key={p.id} type="button" onClick={() => activarPagina(j)} className="w-12 shrink-0 text-left" aria-pressed={j === i} aria-label={formato.nombrePagina(j, total)}>
             <div className={`border ${j === i ? 'border-coral outline outline-coral' : 'border-linea'}`}>
-              <PaginaSvg pagina={p} fotos={proyecto.fotos} ancho={pw} alto={ph} tramo={tramoVista(proyecto, j)} />
+              <PaginaSvg pagina={p} fotos={proyecto.fotos} ancho={pw} alto={ph} />
             </div>
             <span className={`mt-1 block text-[11px] ${j === i ? 'text-coral' : 'text-tinta-2'}`}>{j + 1}</span>
           </button>
@@ -212,14 +195,13 @@ export function PasoAjuste() {
             fotos={proyecto.fotos}
             ancho={pw}
             alto={ph}
-            seleccion={seleccion ?? (idPano ? { tipo: 'marco', id: idPano } : marco ? { tipo: 'marco', id: marco.id } : null)}
+            seleccion={seleccion ?? (marco ? { tipo: 'marco', id: marco.id } : null)}
             alSeleccionar={seleccionar}
             alAjustarFoto={ajustarFoto}
             alMoverTexto={moverTexto}
-            alQuitarFoto={(id) => (id.startsWith('pano:') ? useProyecto.getState().fotoPanorama(id.slice(5), null) : asignarFoto(i, null, id))}
+            alQuitarFoto={(id) => asignarFoto(i, null, id)}
             alBorrarTexto={(id) => borrarTexto(i, id)}
             resaltado={resaltado}
-            tramo={tramo}
           />
         </div>
 
@@ -251,106 +233,16 @@ export function PasoAjuste() {
       </div>
 
       <div className="space-y-5 pt-5">
-        {pestana === 'foto' && (tramo ? <PanelFotoPanorama tramo={tramo} /> : <PanelFoto pagina={i} marco={marco} tieneFoto={!!foto} />)}
-        {pestana === 'marco' &&
-          (tramo ? <p className="text-[14px] text-tinta-2">Las fotos panorámicas van a sangre en todos sus paneles. Para cambiarlas, usá la pestaña Página.</p> : <PanelMarco pagina={i} marco={marco} />)}
+        {pestana === 'foto' && <PanelFoto pagina={i} marco={marco} tieneFoto={!!foto} />}
+        {pestana === 'marco' && <PanelMarco pagina={i} marco={marco} />}
         {pestana === 'texto' && <PanelTexto pagina={i} texto={texto} textos={pagina.textos} />}
-        {pestana === 'pagina' && (
-          <>
-            {formato.panoramica && <PanelPanoramica pagina={i} />}
-            {!tramo && <PanelPagina pagina={i} fondo={pagina.fondo} plantilla={pagina.plantilla} proporcion={pw / ph} puedeBorrar={formato.paginasVariables} />}
-          </>
-        )}
+        {pestana === 'pagina' && <PanelPagina pagina={i} fondo={pagina.fondo} plantilla={pagina.plantilla} proporcion={pw / ph} puedeBorrar={formato.paginasVariables} />}
       </div>
 
       <Boton variante="principal" className="mt-8" onClick={() => irA(4)}>
         Seguir: ojear
       </Boton>
     </section>
-  )
-}
-
-/** Pestaña Foto de una página que es parte de una panorámica: todo se aplica a la foto entera. */
-function PanelFotoPanorama({ tramo }: { tramo: NonNullable<ReturnType<typeof tramoVista>> }) {
-  const { ajustarPanorama, fotoPanorama } = useProyecto()
-  const [cambiando, setCambiando] = useState(false)
-  const a = tramo.ajuste
-  const ajustar = (c: Partial<Ajuste>) => ajustarPanorama(tramo.id, c)
-  return (
-    <>
-      <p className="text-[13px] text-tinta-2">
-        Esta página es la parte {tramo.indice + 1} de {tramo.cantidad} de una foto panorámica. Lo que ajustes acá se aplica a toda la foto.
-      </p>
-      <Boton variante="chico" onClick={() => setCambiando(!cambiando)}>
-        {tramo.foto ? 'Cambiar foto' : 'Elegir foto'}
-      </Boton>
-      {cambiando && (
-        <SelectorFoto
-          puedeQuitar={!!tramo.foto}
-          alElegir={(id) => {
-            fotoPanorama(tramo.id, id)
-            setCambiando(false)
-          }}
-        />
-      )}
-      {tramo.foto && (
-        <>
-          <div className="flex flex-wrap gap-1.5">
-            {RAPIDOS.map((r) => (
-              <Boton key={r.etiqueta} variante="chico" onClick={() => ajustar(r.cambio)}>
-                {r.etiqueta}
-              </Boton>
-            ))}
-          </div>
-          <Deslizador etiqueta="Horizontal" valor={a.x} min={0} max={100} paso={1} texto={`${Math.round(a.x)}%`} alCambiar={(x) => ajustar({ x })} />
-          <Deslizador etiqueta="Vertical" valor={a.y} min={0} max={100} paso={1} texto={`${Math.round(a.y)}%`} alCambiar={(y) => ajustar({ y })} />
-          <Deslizador etiqueta="Zoom" valor={a.zoom} min={1} max={ZOOM_MAX} paso={0.05} texto={`${a.zoom.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`} alCambiar={(zoom) => ajustar({ zoom })} />
-        </>
-      )}
-    </>
-  )
-}
-
-/**
- * Pestaña Página del acordeón: hacer que una foto siga en los paneles de al lado (panorámica).
- * Solo dentro de la misma cara (frente o dorso), porque al doblar tienen que quedar uno al lado del otro.
- */
-function PanelPanoramica({ pagina }: { pagina: number }) {
-  const { proyecto, crearPanorama, quitarPanorama } = useProyecto()
-  const t = tramoVista(proyecto, pagina)
-  const panelesPorCara = 6
-  const finDeCara = (Math.floor(pagina / panelesPorCara) + 1) * panelesPorCara
-  const maximo = finDeCara - pagina
-  const formato = buscarFormato(proyecto.formatoId)
-  if (t) {
-    const desde = pagina - t.indice
-    return (
-      <Grupo titulo="Foto panorámica">
-        <p className="text-[14px]">
-          Esta página es parte de una panorámica de {t.cantidad} paneles ({formato.nombrePagina(desde, proyecto.paginas.length)} a {formato.nombrePagina(desde + t.cantidad - 1, proyecto.paginas.length)}).
-        </p>
-        <Boton variante="chico" onClick={() => quitarPanorama(t.id)}>
-          Deshacer la panorámica
-        </Boton>
-        <p className="text-[12px] text-tinta-2">Cada panel vuelve a tener lo que tenía antes.</p>
-      </Grupo>
-    )
-  }
-  return (
-    <Grupo titulo="Foto panorámica">
-      <p className="text-[13px] text-tinta-2">Una sola foto que sigue en los paneles de al lado, como un paisaje. Elegí cuántos paneles ocupa desde este:</p>
-      {maximo < 2 ? (
-        <p className="text-[13px] text-tinta-2">Este es el último panel de la cara: empezá la panorámica desde uno anterior.</p>
-      ) : (
-        <div className="flex flex-wrap gap-1.5">
-          {Array.from({ length: maximo - 1 }, (_, k) => k + 2).map((n) => (
-            <Chip key={n} activo={false} onClick={() => crearPanorama(pagina, n)}>
-              {n} paneles
-            </Chip>
-          ))}
-        </div>
-      )}
-    </Grupo>
   )
 }
 

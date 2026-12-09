@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import libroA5 from '../formatos/libro-a5'
 import libroA6 from '../formatos/libro-a6'
+import fanzine85x12 from '../formatos/fanzine-85x12'
+import fanzine115x17 from '../formatos/fanzine-115x17'
+import { SANGRADO } from './hojas'
 import { imponerLibro, multiploDe4, repartirCuadernillos } from './cuadernillos'
 import { diagramar } from './geometria'
 import type { CaraFormato, Formato } from './tipos'
@@ -131,5 +134,59 @@ describe('libro A6', () => {
     expect(d.pagina.ancho).toBeCloseTo(105)
     expect(d.pagina.alto).toBeCloseTo(148.5)
     expect(d.hojas).toBe(2)
+  })
+})
+
+describe('fanzines de medida fija', () => {
+  it.each([
+    [8, 0],
+    [24, 0],
+    [40, 4],
+  ])('8,5 × 12 con %i páginas, %i hojas por cuadernillo: cada hoja en orden', (t, h) => verificarLibro(fanzine85x12, t, h))
+  it.each([
+    [8, 0],
+    [24, 0],
+    [40, 5],
+  ])('11,5 × 17 con %i páginas, %i hojas por cuadernillo: cada hoja en orden', (t, h) => verificarLibro(fanzine115x17, t, h))
+
+  it('8,5 × 12: páginas exactas, dos pliegos de 17 × 12 centrados en cada mitad de la A4', () => {
+    const d = diagramar(fanzine85x12, 'A4', 'casa', 16)
+    expect(d.pagina).toEqual({ ancho: 85, alto: 120 })
+    expect(d.bloques).toHaveLength(2)
+    for (const [i, b] of d.bloques.entries()) {
+      expect(b.w).toBe(170)
+      expect(b.h).toBe(120)
+      expect(b.x).toBeCloseTo((210 - 170) / 2)
+      expect(b.y).toBeCloseTo(i * 148.5 + (148.5 - 120) / 2)
+    }
+    expect(d.hojas).toBe(2)
+    expect(d.recorte).toBe(true)
+  })
+
+  it('11,5 × 17: un pliego de 23 × 17 centrado en la A4 horizontal', () => {
+    const d = diagramar(fanzine115x17, 'A4', 'casa', 8)
+    expect(d.pagina).toEqual({ ancho: 115, alto: 170 })
+    expect(d.ancho).toBe(297)
+    expect(d.bloques).toEqual([{ x: (297 - 230) / 2, y: (210 - 170) / 2, w: 230, h: 170 }])
+  })
+
+  it('siempre llevan sangrado afuera, también en casa, pero nunca en el lomo', () => {
+    const d = diagramar(fanzine115x17, 'A4', 'casa', 8)
+    const [izq, der] = d.caras[0].lugares
+    expect(izq.sangrado).toEqual({ izq: SANGRADO, der: 0, arriba: SANGRADO, abajo: SANGRADO })
+    expect(der.sangrado).toEqual({ izq: 0, der: SANGRADO, arriba: SANGRADO, abajo: SANGRADO })
+  })
+
+  it('el sangrado y las marcas entran entre los dos pliegos de la A4', () => {
+    const d = diagramar(fanzine85x12, 'A4', 'imprenta', 8)
+    const [a, b] = d.bloques
+    expect(b.y - (a.y + a.h)).toBeGreaterThan(2 * SANGRADO)
+  })
+
+  it('también entran en Carta y A3', () => {
+    for (const f of [fanzine85x12, fanzine115x17]) {
+      expect(() => diagramar(f, 'Carta', 'casa', 8)).not.toThrow()
+      expect(() => diagramar(f, 'A3', 'casa', 8)).not.toThrow()
+    }
   })
 })

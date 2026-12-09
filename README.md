@@ -24,4 +24,4 @@ Estilo: ver [DESIGN.md](DESIGN.md).
 
 ## Estado
 
-Fases 1 a 4 listas: fanzine de 8, libros A5 y A6 en cuadernillos, acordeón serpentina (en prueba) y acordeón de 6 tiras con panorámica, editor completo y paso Ojear.
+Fases 1 a 3 listas: fanzine de 8 páginas y libros A5 y A6 en cuadernillos, con editor completo (marcos, textos, fondos, plantillas, deshacer).

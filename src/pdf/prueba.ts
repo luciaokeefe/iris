@@ -64,7 +64,12 @@ export async function pdfDePrueba(formato: Formato, hoja: HojaId = 'A4', paginas
     if (formato.dobleFaz) {
       // Etiqueta chica para no mezclar las hojas: "HOJA 2 · DORSO".
       const etiqueta = `HOJA ${cara.hoja + 1} · ${cara.lado === 'frente' ? 'FRENTE' : 'DORSO'}`
-      page.drawText(etiqueta, { x: pt(8), y: pt(d.alto - 10), size: 8, font: negrita, color: CORAL })
+      // Arriba a la izquierda; si hay dos pliegos en la hoja, en el espacio libre entre ellos (arriba no
+      // entra sin pisar las marcas de corte).
+      const [b0, b1] = d.bloques
+      const yEtiqueta = b1 ? (b0.y + b0.h + b1.y) / 2 + 1.2 : 10
+      const xEtiqueta = b1 ? b0.x : 8
+      page.drawText(etiqueta, { x: pt(xEtiqueta), y: pt(d.alto - yEtiqueta), size: 8, font: negrita, color: CORAL })
     }
   }
 

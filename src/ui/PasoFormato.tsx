@@ -10,7 +10,7 @@ export function PasoFormato() {
 
   return (
     <section>
-      <Titulo detalle="Las medidas son para una hoja A4. En el último paso elegís en qué hoja lo imprimís y se ajustan solas.">Elegí el formato</Titulo>
+      <Titulo detalle="Las medidas son para una hoja A4. Los fanzines de 8,5 × 12 y 11,5 × 17 siempre salen de esa medida; los demás se ajustan a la hoja que elijas al imprimir.">Elegí el formato</Titulo>
       <div className="grid gap-4 sm:grid-cols-2">
         {FORMATOS.map((f) => {
           const total = f.totalPaginas(8)
@@ -25,16 +25,11 @@ export function PasoFormato() {
                   { etiqueta: 'Hoja', valor: `A4 ${f.orientacion}, ${f.dobleFaz ? `doble faz (volteo por borde ${f.volteo})` : 'una cara'}` },
                   {
                     etiqueta: 'Páginas',
-                    valor: f.paginasVariables
-                      ? `Desde ${total}, de a 4 · ${medidaCm(d.pagina.ancho, d.pagina.alto)}`
-                      : f.dorsoOpcional
-                        ? `${total / 2} paneles de ${medidaCm(d.pagina.ancho, d.pagina.alto)}, más dorso opcional`
-                        : `${total} de ${medidaCm(d.pagina.ancho, d.pagina.alto)}`,
+                    valor: f.paginasVariables ? `Desde ${total}, de a 4 · ${medidaCm(d.pagina.ancho, d.pagina.alto)}` : `${total} de ${medidaCm(d.pagina.ancho, d.pagina.alto)}`,
                   },
                   { etiqueta: 'Armado', valor: f.armado },
                 ]}
               />
-              {f.enPrueba && <p className="mt-3 bg-rosa px-2.5 py-2 text-[13px] text-rosa-texto">{f.enPrueba}</p>}
               <Boton
                 variante="principal"
                 className="mt-4"

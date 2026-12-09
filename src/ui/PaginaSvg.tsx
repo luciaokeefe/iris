@@ -1,9 +1,8 @@
 import { forwardRef, type SVGProps } from 'react'
 import { fuentePorId } from '../core/fuentes'
 import { maquetarTexto, ubicarMarco, type Pagina } from '../core/pagina'
-import { recorteDeTramo, tramoDe } from '../core/panorama'
-import { calcularRecorte, type Ajuste } from '../core/recorte'
-import type { Foto, Proyecto } from '../estado/proyecto'
+import { calcularRecorte } from '../core/recorte'
+import type { Foto } from '../estado/proyecto'
 import { useUrlFoto } from './comunes'
 
 interface Contenido {
@@ -17,36 +16,17 @@ interface Contenido {
   /** En el editor: escribir "Poné una foto" en los marcos vacíos y resaltar el marco donde se va a soltar una foto. */
   ayudas?: boolean
   resaltado?: string | null
-  /** Si la página es parte de una foto panorámica: qué parte le toca. */
-  tramo?: TramoVista | null
-}
-
-export interface TramoVista {
-  id: string
-  foto: Foto | null
-  ajuste: Ajuste
-  indice: number
-  cantidad: number
-}
-
-/** Los datos de la panorámica (si hay) para dibujar la página i del proyecto. */
-export function tramoVista(p: Proyecto, i: number): TramoVista | null {
-  const t = tramoDe(p.panoramas, i)
-  if (!t) return null
-  const foto = t.panorama.fotoId ? p.fotos.find((f) => f.id === t.panorama.fotoId) ?? null : null
-  return { id: t.panorama.id, foto, ajuste: t.panorama.ajuste, indice: t.indice, cantidad: t.panorama.cantidad }
 }
 
 /**
  * Dibuja el contenido de una página en coordenadas de milímetros.
  * Los textos usan los mismos renglones y líneas de base que el PDF (maquetarTexto).
  */
-export function ContenidoPagina({ pagina, fotos, ancho, alto, guias = true, ayudas = false, resaltado = null, tramo = null }: Contenido) {
+export function ContenidoPagina({ pagina, fotos, ancho, alto, guias = true, ayudas = false, resaltado = null }: Contenido) {
   return (
     <g>
       <rect width={ancho} height={alto} fill={pagina.fondo} />
-      {tramo && <ParteDePanorama tramo={tramo} ancho={ancho} alto={alto} ayudas={ayudas} guias={guias} resaltado={resaltado === `pano:${tramo.id}`} />}
-      {(tramo ? [] : pagina.marcos).map((m) => {
+      {pagina.marcos.map((m) => {
         const u = ubicarMarco(m, ancho, alto)
         const foto = m.fotoId ? fotos.find((f) => f.id === m.fotoId) : undefined
         return (
@@ -120,38 +100,6 @@ export function ContenidoPagina({ pagina, fotos, ancho, alto, guias = true, ayud
   )
 }
 
-/** La parte de la foto panorámica que le toca a esta página (o un aviso si todavía no tiene foto). */
-function ParteDePanorama({ tramo, ancho, alto, ayudas, guias, resaltado }: { tramo: TramoVista; ancho: number; alto: number; ayudas: boolean; guias: boolean; resaltado: boolean }) {
-  const url = useUrlFoto(tramo.foto?.id ?? null)
-  const id = `pano:${tramo.id}`
-  let contenido: React.ReactNode = null
-  if (tramo.foto && url) {
-    const r = recorteDeTramo({ w: tramo.foto.ancho, h: tramo.foto.alto }, ancho, alto, { panorama: { id: tramo.id, desde: 0, cantidad: tramo.cantidad, fotoId: tramo.foto.id, ajuste: tramo.ajuste }, indice: tramo.indice })
-    contenido = (
-      <svg width={ancho} height={alto} viewBox={`${r.sx} ${r.sy} ${r.sw} ${r.sh}`} preserveAspectRatio="none">
-        <image href={url} width={tramo.foto.ancho} height={tramo.foto.alto} />
-      </svg>
-    )
-  } else if (guias) {
-    contenido = (
-      <>
-        <rect width={ancho} height={alto} fill="#f1e8e6" />
-        {ayudas && (
-          <text x={ancho / 2} y={alto / 2} textAnchor="middle" dominantBaseline="central" fontFamily="Jost" fontSize={Math.min(ancho, alto) * 0.09} fill="#8c7b77" pointerEvents="none">
-            Panorámica {tramo.indice + 1}/{tramo.cantidad}
-          </text>
-        )}
-      </>
-    )
-  }
-  return (
-    <g data-marco={id}>
-      {contenido ?? <rect width={ancho} height={alto} fill="transparent" />}
-      {resaltado && <rect width={ancho} height={alto} fill="rgba(239,100,94,0.18)" stroke="#ef645e" strokeWidth={Math.min(ancho, alto) * 0.016} pointerEvents="none" />}
-    </g>
-  )
-}
-
 function FotoEnMarco({ foto, ajuste, rect }: { foto: Foto; ajuste: Pagina['marcos'][number]['ajuste']; rect: { x: number; y: number; w: number; h: number } }) {
   const url = useUrlFoto(foto.id)
   if (!url) return <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill="#f1e8e6" />
@@ -166,10 +114,10 @@ function FotoEnMarco({ foto, ajuste, rect }: { foto: Foto; ajuste: Pagina['marco
 type PropsSvg = Contenido & Omit<SVGProps<SVGSVGElement>, 'ref'> & { extra?: React.ReactNode }
 
 /** Una página sola, escalada al ancho de su contenedor. */
-export const PaginaSvg = forwardRef<SVGSVGElement, PropsSvg>(function PaginaSvg({ pagina, fotos, ancho, alto, guias, ayudas, resaltado, tramo, extra, className = '', ...resto }, ref) {
+export const PaginaSvg = forwardRef<SVGSVGElement, PropsSvg>(function PaginaSvg({ pagina, fotos, ancho, alto, guias, ayudas, resaltado, extra, className = '', ...resto }, ref) {
   return (
     <svg ref={ref} viewBox={`0 0 ${ancho} ${alto}`} className={`block w-full select-none ${className}`} {...resto}>
-      <ContenidoPagina pagina={pagina} fotos={fotos} ancho={ancho} alto={alto} guias={guias} ayudas={ayudas} resaltado={resaltado} tramo={tramo} />
+      <ContenidoPagina pagina={pagina} fotos={fotos} ancho={ancho} alto={alto} guias={guias} ayudas={ayudas} resaltado={resaltado} />
       {extra}
     </svg>
   )
