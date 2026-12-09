@@ -1,14 +1,17 @@
+import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument } from 'pdf-lib'
 import { MM_A_PT } from '../core/hojas'
 import { leerFoto } from '../estado/almacen'
 import type { Proyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
+import { cargadorDeFuentes, dibujarFondo, dibujarTexto } from './dibujar'
+import { leerFuenteWeb } from './fuentes-web'
 import { dibujarMarcas } from './marcas'
-import { planificar, type Pieza } from './plan'
+import { fotosDelPlan, planificar, type PiezaFoto } from './plan'
 
 const pt = (mm: number) => mm * MM_A_PT
 
-async function recortarFoto(pieza: Pieza, cache: Map<string, ImageBitmap>): Promise<Uint8Array> {
+async function recortarFoto(pieza: PiezaFoto, cache: Map<string, ImageBitmap>): Promise<Uint8Array> {
   let bmp = cache.get(pieza.foto.id)
   if (!bmp) {
     bmp = await createImageBitmap(await leerFoto(pieza.foto.id))
@@ -39,22 +42,28 @@ export async function exportarPdf(p: Proyecto, alAvanzar?: (hechas: number, tota
   const d = plan.diagrama
   const formato = buscarFormato(p.formatoId)
   const doc = await PDFDocument.create()
+  doc.registerFontkit(fontkit)
   doc.setTitle(`${p.nombre} · ${formato.nombre}`)
   doc.setCreator('Iris')
   doc.setProducer('Iris')
+  const fuente = cargadorDeFuentes(doc, leerFuenteWeb)
 
-  const total = plan.caras.reduce((n, c) => n + c.piezas.length, 0)
+  const total = fotosDelPlan(plan).length
   let hechas = 0
   const cache = new Map<string, ImageBitmap>()
 
   for (const cara of plan.caras) {
     const page = doc.addPage([pt(d.ancho), pt(d.alto)])
+    // Primero los fondos, después las fotos y arriba de todo los textos.
+    for (const pieza of cara.piezas) if (pieza.tipo === 'fondo') dibujarFondo(page, d.alto, pieza)
     for (const pieza of cara.piezas) {
+      if (pieza.tipo !== 'foto') continue
       const jpg = await doc.embedJpg(await recortarFoto(pieza, cache))
       const { x, y, w, h } = pieza.destino
       page.drawImage(jpg, { x: pt(x), y: pt(d.alto - y - h), width: pt(w), height: pt(h) })
       alAvanzar?.(++hechas, total)
     }
+    for (const pieza of cara.piezas) if (pieza.tipo === 'texto') dibujarTexto(page, d.alto, pieza, await fuente(pieza.texto.fuente))
     dibujarMarcas(page, d, { dobleces: p.impresion.marcarDobleces })
   }
   cache.forEach((b) => b.close())

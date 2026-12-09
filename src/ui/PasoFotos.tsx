@@ -16,17 +16,18 @@ import { CSS } from '@dnd-kit/utilities'
 import { useState, type DragEvent } from 'react'
 import { diagramar } from '../core/geometria'
 import { guardarFoto } from '../estado/almacen'
+import { paginaVacia } from '../core/pagina'
 import { fotoPorId, useProyecto, type Foto, type Pagina } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { ACEPTA, importarFoto } from '../fotos/importar'
 import { Boton, Titulo, useUrlFoto } from './comunes'
-import { VistaPagina } from './VistaPagina'
+import { PaginaSvg } from './PaginaSvg'
 
 export function PasoFotos() {
   const { proyecto, agregarFotos, asignarFoto, moverPagina, activarPagina, irA } = useProyecto()
   const formato = buscarFormato(proyecto.formatoId)
   const d = diagramar(formato, proyecto.impresion.hoja, proyecto.impresion.donde, proyecto.paginas.length)
-  const proporcion = d.pagina.ancho / d.pagina.alto
+  const medida = { ancho: d.pagina.ancho, alto: d.pagina.alto }
   const [progreso, setProgreso] = useState<{ hechas: number; total: number } | null>(null)
   const [fallidas, setFallidas] = useState<string[]>([])
   const [elegida, setElegida] = useState<string | null>(null)
@@ -86,7 +87,7 @@ export function PasoFotos() {
     irA(3)
   }
 
-  const vacias = proyecto.paginas.filter((p) => !p.fotoId).length
+  const vacias = proyecto.paginas.filter(paginaVacia).length
   const activa = arrastrando?.startsWith('foto:') ? fotoPorId(proyecto, arrastrando.slice(5)) : null
   const paginaActiva = arrastrando?.startsWith('pag:') ? proyecto.paginas.find((p) => `pag:${p.id}` === arrastrando) : null
 
@@ -126,9 +127,9 @@ export function PasoFotos() {
               <PaginaOrdenable
                 key={p.id}
                 pagina={p}
-                foto={fotoPorId(proyecto, p.fotoId)}
+                fotos={proyecto.fotos}
                 etiqueta={formato.nombrePagina(i, proyecto.paginas.length)}
-                proporcion={proporcion}
+                medida={medida}
                 resaltada={elegida !== null}
                 alTocar={() => tocarPagina(i)}
               />
@@ -138,7 +139,11 @@ export function PasoFotos() {
 
         <DragOverlay>
           {activa && <Miniatura foto={activa} className="w-16 opacity-90" />}
-          {paginaActiva && <VistaPagina foto={fotoPorId(proyecto, paginaActiva.fotoId)} ajuste={paginaActiva.ajuste} proporcion={proporcion} className="w-20 opacity-90 outline outline-coral" />}
+          {paginaActiva && (
+            <div className="w-20 opacity-90 outline outline-coral">
+              <PaginaSvg pagina={paginaActiva} fotos={proyecto.fotos} {...medida} />
+            </div>
+          )}
         </DragOverlay>
       </DndContext>
 
@@ -177,16 +182,16 @@ function FotoArrastrable({ foto, elegida, alTocar }: { foto: Foto; elegida: bool
 
 function PaginaOrdenable({
   pagina,
-  foto,
+  fotos,
   etiqueta,
-  proporcion,
+  medida,
   resaltada,
   alTocar,
 }: {
   pagina: Pagina
-  foto: Foto | null
+  fotos: Foto[]
   etiqueta: string
-  proporcion: number
+  medida: { ancho: number; alto: number }
   resaltada: boolean
   alTocar: () => void
 }) {
@@ -194,13 +199,9 @@ function PaginaOrdenable({
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={isDragging ? 'opacity-30' : ''}>
       <button type="button" onClick={alTocar} className="block w-full touch-manipulation text-left" {...listeners} {...attributes}>
-        <VistaPagina
-          foto={foto}
-          ajuste={pagina.ajuste}
-          proporcion={proporcion}
-          vacia={resaltada ? 'Poner acá' : 'Sin foto'}
-          className={`border ${isOver ? 'border-coral' : resaltada ? 'border-dashed border-coral' : 'border-linea'}`}
-        />
+        <div className={`border ${isOver ? 'border-coral' : resaltada ? 'border-dashed border-coral' : 'border-linea'}`}>
+          <PaginaSvg pagina={pagina} fotos={fotos} {...medida} />
+        </div>
         <span className="mt-1 block text-[12px] text-tinta-2">{etiqueta}</span>
       </button>
     </li>

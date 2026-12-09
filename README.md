@@ -24,4 +24,4 @@ Estilo: ver [DESIGN.md](DESIGN.md).
 
 ## Estado
 
-Fase 1 lista: fanzine de 8 páginas de punta a punta. Ver el plan de fases en el historial del proyecto.
+Fase 1 y 2 listas: fanzine de 8 páginas de punta a punta, con editor completo (marcos, textos, fondos, plantillas, deshacer).

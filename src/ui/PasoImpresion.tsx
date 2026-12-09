@@ -5,7 +5,7 @@ import type { HojaId } from '../core/tipos'
 import { useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { creditos, notaParaImprenta } from '../pdf/nota'
-import { nombreArchivo, planificar } from '../pdf/plan'
+import { fotosDelPlan, nombreArchivo, planificar } from '../pdf/plan'
 import { Boton, Creditos, Opcion, Titulo } from './comunes'
 import { AvisoDpi } from './PasoAjuste'
 import { descargar, imprimir } from './salida'
@@ -18,7 +18,7 @@ export function PasoImpresion() {
   const d = diagramar(formato, imp.hoja, imp.donde, proyecto.paginas.length)
   const plan = planificar(proyecto)
   const vacias = plan.caras.flatMap((c) => c.vacias).length
-  const bajas = plan.caras.flatMap((c) => c.piezas).filter((p) => p.dpi < 150)
+  const bajas = fotosDelPlan(plan).filter((p) => p.dpi < 150)
   const [estado, setEstado] = useState<string | null>(null)
   const [copiada, setCopiada] = useState(false)
 
@@ -101,9 +101,9 @@ export function PasoImpresion() {
 
       {(vacias > 0 || bajas.length > 0) && (
         <div className="mt-5 space-y-2">
-          {vacias > 0 && <p className="text-[13px]">{vacias === 1 ? 'Hay 1 página sin foto: sale en blanco.' : `Hay ${vacias} páginas sin foto: salen en blanco.`}</p>}
+          {vacias > 0 && <p className="text-[13px]">{vacias === 1 ? 'Hay 1 página vacía: sale en blanco.' : `Hay ${vacias} páginas vacías: salen en blanco.`}</p>}
           {bajas.map((p) => (
-            <p key={p.pagina} className="flex items-center gap-2 text-[13px]">
+            <p key={p.marcoId} className="flex items-center gap-2 text-[13px]">
               {formato.nombrePagina(p.pagina, proyecto.paginas.length)} <AvisoDpi dpi={p.dpi} />
             </p>
           ))}

@@ -1,18 +1,28 @@
+import fontkit from '@pdf-lib/fontkit'
+import { readFileSync } from 'node:fs'
 import { PDFDocument } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
+import { FUENTES, fuentePorId } from '../core/fuentes'
 import { MM_A_PT } from '../core/hojas'
+import { aplicarPlantilla, nuevaPagina, nuevoTexto, type Pagina } from '../core/pagina'
 import type { Proyecto } from '../estado/proyecto'
 import fanzine8 from '../formatos/fanzine-8'
+import { cargadorDeFuentes, dibujarFondo, dibujarTexto } from './dibujar'
 import { creditos, notaParaImprenta } from './nota'
-import { nombreArchivo, planificar } from './plan'
+import { fotosDelPlan, nombreArchivo, planificar, puntoEnHoja, rectEnHoja, type PiezaTexto } from './plan'
 import { pdfDePrueba } from './prueba'
 
 const foto = { id: 'f1', nombre: 'a.jpg', ancho: 4000, alto: 3000 }
-const proyecto = (cambios: Partial<Proyecto['impresion']> = {}): Proyecto => ({
+const conFoto = (): Pagina => {
+  const p = nuevaPagina()
+  p.marcos[0].fotoId = 'f1'
+  return p
+}
+const proyecto = (cambios: Partial<Proyecto['impresion']> = {}, paginas?: Pagina[]): Proyecto => ({
   id: 'p',
   nombre: 'Mi fanzine de Ñandú',
   formatoId: 'fanzine-8',
-  paginas: Array.from({ length: 8 }, (_, i) => ({ id: `pg${i}`, fotoId: i < 6 ? 'f1' : null, ajuste: { x: 50, y: 50, zoom: 1 } })),
+  paginas: paginas ?? Array.from({ length: 8 }, (_, i) => (i < 6 ? conFoto() : nuevaPagina())),
   fotos: [foto],
   impresion: { donde: 'casa', hoja: 'A4', copias: 10, color: true, marcarDobleces: false, ...cambios },
   creado: 0,
@@ -21,8 +31,7 @@ const proyecto = (cambios: Partial<Proyecto['impresion']> = {}): Proyecto => ({
 
 describe('PDF de prueba', () => {
   it('es una hoja A4 horizontal a escala real', async () => {
-    const bytes = await pdfDePrueba(fanzine8)
-    const doc = await PDFDocument.load(bytes)
+    const doc = await PDFDocument.load(await pdfDePrueba(fanzine8))
     expect(doc.getPageCount()).toBe(1)
     const { width, height } = doc.getPage(0).getSize()
     expect(width / MM_A_PT).toBeCloseTo(297, 1)
@@ -33,21 +42,26 @@ describe('PDF de prueba', () => {
 describe('plan de impresión', () => {
   it('ubica las fotos y avisa qué páginas quedan vacías', () => {
     const plan = planificar(proyecto())
-    expect(plan.caras).toHaveLength(1)
-    expect(plan.caras[0].piezas).toHaveLength(6)
+    expect(fotosDelPlan(plan)).toHaveLength(6)
     expect(plan.caras[0].vacias.sort()).toEqual([6, 7])
   })
 
+  it('una página con solo texto o solo fondo no cuenta como vacía', () => {
+    const paginas = Array.from({ length: 8 }, () => nuevaPagina())
+    paginas[0] = aplicarPlantilla(paginas[0], 'solo-texto', 0.7)
+    const plan = planificar(proyecto({}, paginas))
+    expect(plan.caras[0].vacias).not.toContain(0)
+  })
+
   it('mete las fotos a 300 dpi como máximo', () => {
-    const plan = planificar(proyecto())
-    for (const p of plan.caras[0].piezas) {
+    for (const p of fotosDelPlan(planificar(proyecto()))) {
       expect(p.px.w).toBe(Math.round((p.destino.w / 25.4) * 300))
     }
   })
 
   it('en imprenta la foto de la tapa se extiende 3 mm hacia los bordes de afuera', () => {
     const plan = planificar(proyecto({ donde: 'imprenta' }))
-    const tapa = plan.caras[0].piezas.find((p) => p.pagina === 0)!
+    const tapa = fotosDelPlan(plan).find((p) => p.pagina === 0)!
     const lugar = plan.diagrama.caras[0].lugares.find((l) => l.pagina === 0)!
     // La tapa está arriba a la izquierda de la hoja.
     expect(tapa.destino.x).toBeCloseTo(lugar.rect.x - 3)
@@ -56,8 +70,50 @@ describe('plan de impresión', () => {
     expect(tapa.destino.h).toBeCloseTo(lugar.rect.h + 3)
   })
 
+  it('con margen, la foto no se extiende aunque la página esté en el borde', () => {
+    const paginas = Array.from({ length: 8 }, conFoto)
+    paginas[0].marcos[0].margen = 10
+    const plan = planificar(proyecto({ donde: 'imprenta' }, paginas))
+    const tapa = fotosDelPlan(plan).find((p) => p.pagina === 0)!
+    const lugar = plan.diagrama.caras[0].lugares.find((l) => l.pagina === 0)!
+    expect(tapa.destino.x).toBeGreaterThan(lugar.rect.x)
+  })
+
+  it('en una página girada, lo que está arriba a la izquierda de la página queda abajo a la derecha en la hoja', () => {
+    const lugar = planificar(proyecto()).diagrama.caras[0].lugares.find((l) => l.pagina === 0)!
+    expect(lugar.rotacion).toBe(180)
+    const r = rectEnHoja(lugar, { x: 0, y: 0, w: 10, h: 20 })
+    expect(r.x + r.w).toBeCloseTo(lugar.rect.x + lugar.rect.w)
+    expect(r.y + r.h).toBeCloseTo(lugar.rect.y + lugar.rect.h)
+    const p = puntoEnHoja(lugar, 0, 0)
+    expect(p).toEqual({ x: lugar.rect.x + lugar.rect.w, y: lugar.rect.y + lugar.rect.h })
+  })
+
   it('arma un nombre de archivo sin acentos ni espacios', () => {
     expect(nombreArchivo(proyecto())).toBe('mi-fanzine-de-nandu_fanzine-8_imprimir.pdf')
+  })
+})
+
+describe('textos y fondos en el PDF', () => {
+  it('las 6 tipografías entran en el PDF con acentos y eñes', async () => {
+    const doc = await PDFDocument.create()
+    doc.registerFontkit(fontkit)
+    const fuente = cargadorDeFuentes(doc, async (id) => readFileSync(`node_modules/@fontsource/${fuentePorId(id).archivo}`))
+    const paginas = Array.from({ length: 8 }, () => nuevaPagina())
+    FUENTES.forEach((f, i) => paginas[i].textos.push(nuevoTexto({ fuente: f.id, contenido: `Ñandú ¿qué? ¡sí!\nAcción ${f.nombre}` })))
+    paginas[0].fondo = '#ef645e'
+    const plan = planificar(proyecto({}, paginas))
+    const page = doc.addPage([plan.diagrama.ancho * MM_A_PT, plan.diagrama.alto * MM_A_PT])
+    for (const p of plan.caras[0].piezas) {
+      if (p.tipo === 'fondo') dibujarFondo(page, plan.diagrama.alto, p)
+      if (p.tipo === 'texto') dibujarTexto(page, plan.diagrama.alto, p, await fuente(p.texto.fuente))
+    }
+    const textos = plan.caras[0].piezas.filter((p): p is PiezaTexto => p.tipo === 'texto')
+    expect(textos).toHaveLength(6)
+    expect(plan.caras[0].piezas.filter((p) => p.tipo === 'fondo')).toHaveLength(1)
+    const bytes = await doc.save()
+    expect(bytes.length).toBeGreaterThan(10_000)
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1)
   })
 })
 

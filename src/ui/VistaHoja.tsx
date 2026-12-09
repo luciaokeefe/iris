@@ -1,11 +1,10 @@
 import type { Diagrama } from '../core/geometria'
-import { calcularRecorte } from '../core/recorte'
 import type { Proyecto } from '../estado/proyecto'
-import { useUrlFoto } from './comunes'
+import { ContenidoPagina } from './PaginaSvg'
 
 interface Props {
   diagrama: Diagrama
-  /** Si se pasa, muestra las fotos; si no, los números de página. */
+  /** Si se pasa, muestra las páginas armadas; si no, los números de página. */
   proyecto?: Proyecto
   cara?: number
   className?: string
@@ -20,16 +19,19 @@ export function VistaHoja({ diagrama: d, proyecto, cara = 0, className = '' }: P
         const cx = l.rect.x + l.rect.w / 2
         const cy = l.rect.y + l.rect.h / 2
         const pagina = proyecto?.paginas[l.pagina]
-        const foto = pagina?.fotoId ? proyecto?.fotos.find((f) => f.id === pagina.fotoId) : undefined
         return (
           <g key={l.pagina} transform={l.rotacion === 180 ? `rotate(180 ${cx} ${cy})` : undefined}>
-            <rect x={l.rect.x} y={l.rect.y} width={l.rect.w} height={l.rect.h} fill={l.pagina === 0 && !proyecto ? 'var(--rosa)' : '#fff'} />
-            {foto && pagina ? (
-              <FotoEnHoja fotoId={foto.id} ancho={foto.ancho} alto={foto.alto} ajuste={pagina.ajuste} rect={l.rect} />
+            {pagina && proyecto ? (
+              <svg x={l.rect.x} y={l.rect.y} width={l.rect.w} height={l.rect.h} viewBox={`0 0 ${l.rect.w} ${l.rect.h}`} overflow="hidden">
+                <ContenidoPagina pagina={pagina} fotos={proyecto.fotos} ancho={l.rect.w} alto={l.rect.h} guias={false} />
+              </svg>
             ) : (
-              <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(l.rect.w, l.rect.h) * 0.4} fill="#231f1e" fontFamily="Jost">
-                {l.pagina + 1}
-              </text>
+              <>
+                <rect x={l.rect.x} y={l.rect.y} width={l.rect.w} height={l.rect.h} fill={l.pagina === 0 ? 'var(--rosa)' : '#fff'} />
+                <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(l.rect.w, l.rect.h) * 0.4} fill="#231f1e" fontFamily="Jost">
+                  {l.pagina + 1}
+                </text>
+              </>
             )}
           </g>
         )
@@ -49,17 +51,6 @@ export function VistaHoja({ diagrama: d, proyecto, cara = 0, className = '' }: P
           strokeDasharray={l.tipo === 'doblez' ? '2 2' : undefined}
         />
       ))}
-    </svg>
-  )
-}
-
-function FotoEnHoja({ fotoId, ancho, alto, ajuste, rect }: { fotoId: string; ancho: number; alto: number; ajuste: Proyecto['paginas'][number]['ajuste']; rect: { x: number; y: number; w: number; h: number } }) {
-  const url = useUrlFoto(fotoId)
-  if (!url) return <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} fill="var(--papel-2)" />
-  const r = calcularRecorte({ w: ancho, h: alto }, { w: rect.w, h: rect.h }, ajuste)
-  return (
-    <svg x={rect.x} y={rect.y} width={rect.w} height={rect.h} viewBox={`${r.sx} ${r.sy} ${r.sw} ${r.sh}`} preserveAspectRatio="none">
-      <image href={url} width={ancho} height={alto} />
     </svg>
   )
 }
