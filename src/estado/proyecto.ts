@@ -16,6 +16,7 @@ import { diagramar, type Diagrama } from '../core/geometria'
 import { paginaVacia } from '../core/pagina'
 import { AJUSTE_INICIAL, normalizarAjuste, type Ajuste } from '../core/recorte'
 import type { Donde, Formato, HojaId } from '../core/tipos'
+import type { TipoImpresionId } from '../guia/contenido'
 import { buscarFormato, existeFormato } from '../formatos'
 import { guardarProyecto, leerProyecto, limpiarFotosSinUso } from './almacen'
 
@@ -34,6 +35,10 @@ export interface Impresion {
   copias: number
   color: boolean
   marcarDobleces: boolean
+  /** Imprimir la hoja de afuera (tapa y contratapa) en papel más grueso. Solo cuadernillos de uno. */
+  tapaGruesa?: boolean
+  /** Tipo de impresión que se le pide a la imprenta (opcional). */
+  tipo?: TipoImpresionId | null
 }
 
 export interface Encuadernacion {

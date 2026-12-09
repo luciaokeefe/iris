@@ -24,4 +24,4 @@ Estilo: ver [DESIGN.md](DESIGN.md).
 
 ## Estado
 
-Fases 1 a 3 listas: fanzine de 8 páginas y libros A5 y A6 en cuadernillos, con editor completo (marcos, textos, fondos, plantillas, deshacer).
+Fases 1, 2, 3 y 5 listas: fanzine de 8, fanzines de 8,5 × 12 y 11,5 × 17 y libros A5 y A6 en cuadernillos, editor completo, foto a doble página, paso Ojear, instructivo de armado y guía para la imprenta. Los acordeones (fase 4) se sacaron.

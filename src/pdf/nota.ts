@@ -3,6 +3,7 @@ import { medidaCm } from '../core/geometria'
 import { HOJAS } from '../core/hojas'
 import { diagramaDe, type Proyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
+import { TIPOS_IMPRESION } from '../guia/contenido'
 import { nombreArchivo } from './plan'
 
 export interface Credito {
@@ -19,14 +20,39 @@ export function creditos(p: Proyecto): Credito[] {
   return [
     { etiqueta: 'Hoja', valor: `${hoja}${d.hojas > 1 ? ` · ${d.hojas} hojas` : ''}` },
     { etiqueta: 'Páginas', valor: `${p.paginas.length} de ${medidaCm(d.pagina.ancho, d.pagina.alto)}` },
+    ...(p.impresion.tipo ? [{ etiqueta: 'Impresión', valor: nombreTipo(p) }] : []),
     { etiqueta: 'Faz', valor: faz },
     { etiqueta: 'Escala', valor: 'Al 100%, sin ajustar a la página' },
     { etiqueta: 'Tinta', valor: p.impresion.color ? 'Color' : 'Blanco y negro' },
-    { etiqueta: 'Papel', valor: f.papel.recomendado },
-    { etiqueta: 'Copias', valor: String(p.impresion.copias) },
+    { etiqueta: 'Papel', valor: textoPapel(p) },
+    { etiqueta: 'Copias', valor: textoCopias(p) },
     ...(f.cuadernillos ? [{ etiqueta: 'Cuadernillos', valor: textoCuadernillos(p) }] : []),
     { etiqueta: 'Armado', valor: p.impresion.donde === 'imprenta' ? 'Cortar por las marcas; el armado lo hago yo' : f.armado },
   ]
+}
+
+const nombreTipo = (p: Proyecto) => TIPOS_IMPRESION.find((t) => t.id === p.impresion.tipo)?.nombre ?? ''
+
+/** Si la tapa se puede imprimir en papel más grueso: cuadernillos de un solo cuadernillo. */
+export function admiteTapaGruesa(p: Proyecto): boolean {
+  const f = buscarFormato(p.formatoId)
+  return f.cuadernillos && repartirCuadernillos(p.paginas.length / 4, p.encuadernacion.hojasPorCuadernillo).length === 1
+}
+
+/** El papel, contando si la tapa va en uno más grueso. En el A6 y el 8,5 × 12 la hoja de afuera comparte A4 con la siguiente. */
+export function textoPapel(p: Proyecto): string {
+  const f = buscarFormato(p.formatoId)
+  if (!p.impresion.tapaGruesa || !admiteTapaGruesa(p)) return f.papel.recomendado
+  const comparte = f.filas === 2
+  const primera = comparte ? 'La hoja 1 (frente y dorso; trae la tapa y el pliego siguiente)' : 'La hoja 1 (frente y dorso: tapa y contratapa)'
+  return `${primera} en ilustración 250 g; el resto en ${f.papel.recomendado.toLowerCase()}`
+}
+
+export function textoCopias(p: Proyecto): string {
+  const hojas = diagramaDe(p).hojas
+  const c = p.impresion.copias
+  if (hojas === 1) return String(c)
+  return `${c} (${hojas} hojas por ejemplar, ${hojas * c} en total)`
 }
 
 /** "1 cuadernillo de 6 hojas" o "3 cuadernillos: 4 + 4 + 2 hojas". */
@@ -47,9 +73,10 @@ export function notaParaImprenta(p: Proyecto): string {
     `• Archivo: ${nombreArchivo(p)}`,
     `• Hoja ${hoja}${d.hojas > 1 ? ` (${d.hojas} hojas)` : ''}, ${f.dobleFaz ? `doble faz, volteando por el borde ${f.volteo ?? 'corto'}` : 'de un solo lado'}`,
     '• Imprimir al 100%, sin ajustar a la página',
-    `• ${p.impresion.color ? 'Color' : 'Blanco y negro'}`,
-    `• Papel: ${f.papel.recomendado.toLowerCase()}`,
-    `• Copias: ${p.impresion.copias}`,
+    `• ${p.impresion.color ? 'Color' : 'Blanco y negro'}${p.impresion.tipo ? `, impresión ${nombreTipo(p).toLowerCase()}` : ''}`,
+    `• Papel: ${textoPapel(p).charAt(0).toLowerCase()}${textoPapel(p).slice(1)}`,
+    `• Copias: ${textoCopias(p)}`,
+    `• Medida final de cada página: ${medidaCm(d.pagina.ancho, d.pagina.alto)}`,
   ]
   if (f.dobleFaz) lineas.push('• Las páginas del PDF van de a pares: frente y dorso de cada hoja, en orden')
   if (d.recorte) {

@@ -206,6 +206,27 @@ describe('foto a doble página en el PDF', () => {
   })
 })
 
+describe('nota para la imprenta: más datos', () => {
+  const libro = (cambios: Partial<Proyecto['impresion']> = {}): Proyecto => ({
+    ...proyecto(cambios, Array.from({ length: 24 }, () => nuevaPagina())),
+    formatoId: 'libro-a5',
+  })
+
+  it('dice las hojas por ejemplar y en total, y la medida final', () => {
+    const nota = notaParaImprenta(libro({ copias: 10 }))
+    expect(nota).toContain('Copias: 10 (6 hojas por ejemplar, 60 en total)')
+    expect(nota).toContain('Medida final de cada página: 14,8 × 21 cm')
+  })
+
+  it('con tapa gruesa pide la hoja 1 en 250 g', () => {
+    expect(notaParaImprenta(libro({ tapaGruesa: true }))).toContain('la hoja 1 (frente y dorso: tapa y contratapa) en ilustración 250 g')
+  })
+
+  it('incluye el tipo de impresión elegido', () => {
+    expect(notaParaImprenta(libro({ tipo: 'digital' }))).toContain('impresión digital')
+  })
+})
+
 describe('nota para la imprenta', () => {
   it('trae los datos del proyecto', () => {
     const nota = notaParaImprenta(proyecto())
@@ -219,5 +240,20 @@ describe('nota para la imprenta', () => {
   it('los créditos dicen la medida real de las páginas', () => {
     const paginas = creditos(proyecto()).find((c) => c.etiqueta === 'Páginas')!
     expect(paginas.valor).toBe('8 de 7,4 × 10,5 cm')
+  })
+})
+
+describe('instructivo en PDF', () => {
+  const leer = async (peso: 400 | 500) => readFileSync(`node_modules/@fontsource/jost/files/jost-latin-${peso}-normal.woff`)
+
+  it.each(['fanzine-8', 'libro-a5', 'libro-a6', 'fanzine-85x12', 'fanzine-115x17'])('%s: se arma con al menos 2 hojas A4', async (formatoId) => {
+    const { pdfInstructivo } = await import('./instructivo')
+    const total = formatoId === 'fanzine-8' ? 8 : 24
+    const p: Proyecto = { ...proyecto({}, Array.from({ length: total }, () => nuevaPagina())), formatoId }
+    const doc = await PDFDocument.load(await pdfInstructivo(p, leer))
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2)
+    const { width, height } = doc.getPage(0).getSize()
+    expect(Math.round(width / MM_A_PT)).toBe(210)
+    expect(Math.round(height / MM_A_PT)).toBe(297)
   })
 })
