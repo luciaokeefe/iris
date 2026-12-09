@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { MAX_HOJAS_JUNTAS, repartirCuadernillos } from '../core/cuadernillos'
 import { HOJAS } from '../core/hojas'
 import type { HojaId } from '../core/tipos'
-import { diagramaDe, useProyecto } from '../estado/proyecto'
+import { diagramaDe, hojasPorCuadernilloDe, useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { guia, TIPOS_IMPRESION } from '../guia/contenido'
 import { admiteTapaGruesa, creditos, notaParaImprenta, textoCuadernillos } from '../pdf/nota'
@@ -53,6 +54,7 @@ function PestanaImprimir({ irA }: { irA: (p: Pestana) => void }) {
   const d = diagramaDe(proyecto)
   const plan = planificar(proyecto)
   const vacias = plan.caras.flatMap((c) => c.vacias).length
+  const hojasJuntas = Math.max(...repartirCuadernillos(proyecto.paginas.length / 4, hojasPorCuadernilloDe(proyecto)))
   const bajas = fotosDelPlan(plan).filter((p) => p.dpi < 150)
   const [estado, setEstado] = useState<string | null>(null)
   const [hojaVista, setHojaVista] = useState(0)
@@ -122,11 +124,25 @@ function PestanaImprimir({ irA }: { irA: (p: Pestana) => void }) {
             Cada cuadernillo son hojas dobladas una dentro de la otra. Con muchas hojas conviene armar varios cuadernillos de 4 o 5 y coserlos juntos.
           </p>
           <div className="flex flex-wrap gap-2">
+            <Opcion activa={!!enc.automatico} onClick={() => configurarEncuadernacion({ automatico: true })} titulo="Automático" />
             {[0, 3, 4, 5].map((n) => (
-              <Opcion key={n} activa={enc.hojasPorCuadernillo === n} onClick={() => configurarEncuadernacion({ hojasPorCuadernillo: n })} titulo={n === 0 ? 'Todas juntas' : `De a ${n} hojas`} />
+              <Opcion
+                key={n}
+                activa={!enc.automatico && enc.hojasPorCuadernillo === n}
+                onClick={() => configurarEncuadernacion({ automatico: false, hojasPorCuadernillo: n })}
+                titulo={n === 0 ? 'Todas juntas' : `De a ${n} hojas`}
+              />
             ))}
           </div>
-          <p className="mt-2 text-[14px]">{textoCuadernillos(proyecto)}</p>
+          <p className="mt-2 text-[14px]">
+            {textoCuadernillos(proyecto)}
+            {enc.automatico && <span className="text-tinta-2"> · elegido según la cantidad de hojas</span>}
+          </p>
+          {hojasJuntas > MAX_HOJAS_JUNTAS && (
+            <p className="mt-2 rounded-sm bg-rosa px-3 py-2 text-[13px] text-rosa-texto">
+              Ojo: {hojasJuntas} hojas en un solo cuadernillo es mucho para doblar y coser. Conviene «Automático» o de a 4 o 5.
+            </p>
+          )}
           <label className="mt-4 flex items-start gap-2 text-[14px]">
             <input type="checkbox" checked={enc.corrimiento} onChange={(e) => configurarEncuadernacion({ corrimiento: e.target.checked })} className="mt-1 size-4 shrink-0 accent-[var(--coral)]" />
             <span>
@@ -214,7 +230,7 @@ function PestanaImprimir({ irA }: { irA: (p: Pestana) => void }) {
           variante="chico"
           onClick={async () => {
             const { pdfDePrueba } = await import('../pdf/prueba')
-            descargar(await pdfDePrueba(formato, imp.hoja, proyecto.paginas.length, enc.hojasPorCuadernillo), `punk-sudoku_${formato.id}_prueba.pdf`)
+            descargar(await pdfDePrueba(formato, imp.hoja, proyecto.paginas.length, hojasPorCuadernilloDe(proyecto)), `punk-sudoku_${formato.id}_prueba.pdf`)
           }}
         >
           Bajar PDF de prueba

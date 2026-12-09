@@ -1,6 +1,6 @@
 import { repartirCuadernillos } from '../core/cuadernillos'
 import { medidaCm } from '../core/geometria'
-import { diagramaDe, type Proyecto } from '../estado/proyecto'
+import { diagramaDe, hojasPorCuadernilloDe, type Proyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 
 /**
@@ -115,7 +115,7 @@ function textoRecorrido(c: Costura): string {
 /** Hojas del libro en orden de encaje, con nombres que se pueden encontrar en la hoja impresa. */
 function ordenDeEncaje(p: Proyecto, dosPorHoja: boolean): string {
   const hojasLibro = p.paginas.length / 4
-  const tamanos = repartirCuadernillos(hojasLibro, p.encuadernacion.hojasPorCuadernillo)
+  const tamanos = repartirCuadernillos(hojasLibro, hojasPorCuadernilloDe(p))
   const nombre = (k: number) => (dosPorHoja ? `hoja ${Math.floor(k / 2) + 1} ${k % 2 === 0 ? 'arriba' : 'abajo'}` : `hoja ${k + 1}`)
   let desde = 0
   const grupos = tamanos.map((n) => {
@@ -185,7 +185,7 @@ export function guia(p: Proyecto): Guia {
   // Libros y fanzines en cuadernillos.
   const dosPorHoja = f.filas === 2
   const costura = costuraPara(ph)
-  const cuadernillos = repartirCuadernillos(p.paginas.length / 4, p.encuadernacion.hojasPorCuadernillo).length
+  const cuadernillos = repartirCuadernillos(p.paginas.length / 4, hojasPorCuadernilloDe(p)).length
   const pasos: Paso[] = [imprimir]
   if (f.paginaFija) {
     pasos.push({

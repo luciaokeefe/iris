@@ -10,7 +10,7 @@ import {
   type PlantillaId,
   type Texto,
 } from '../core/pagina'
-import { GROSOR_HOJA_MM } from '../core/cuadernillos'
+import { cuadernillosRecomendados, GROSOR_HOJA_MM } from '../core/cuadernillos'
 import { dobleValida, izquierdaEnfrentada, type Panorama } from '../core/panorama'
 import { diagramar, type Diagrama } from '../core/geometria'
 import { paginaVacia } from '../core/pagina'
@@ -42,7 +42,9 @@ export interface Impresion {
 }
 
 export interface Encuadernacion {
-  /** Hojas por cuadernillo. 0 = todas en un solo cuadernillo. */
+  /** Si es true, la app elige las hojas por cuadernillo según el total (ver cuadernillosRecomendados). */
+  automatico?: boolean
+  /** Hojas por cuadernillo elegidas a mano. 0 = todas en un solo cuadernillo. */
   hojasPorCuadernillo: number
   /** Compensar el corrimiento de las hojas de adentro (para cuadernillos gruesos que se refilan). */
   corrimiento: boolean
@@ -75,7 +77,7 @@ export function proyectoNuevo(formatoId = 'fanzine-8'): Proyecto {
     paginas: Array.from({ length: total }, nuevaPagina),
     fotos: [],
     impresion: { donde: 'casa', hoja: 'A4', copias: 1, color: true, marcarDobleces: false },
-    encuadernacion: { hojasPorCuadernillo: 0, corrimiento: false },
+    encuadernacion: { automatico: true, hojasPorCuadernillo: 0, corrimiento: false },
     panoramas: [],
     creado: ahora,
     modificado: ahora,
@@ -146,11 +148,16 @@ const avisoBlancas = (n: number) =>
     ? 'Agregué 1 página en blanco antes de la contratapa: un libro en cuadernillos necesita un múltiplo de 4.'
     : `Agregué ${n} páginas en blanco antes de la contratapa: un libro en cuadernillos necesita un múltiplo de 4.`
 
+/** Hojas por cuadernillo que se usan de verdad: las elegidas a mano o, en automático, las recomendadas. */
+export function hojasPorCuadernilloDe(p: Proyecto): number {
+  return p.encuadernacion.automatico ? cuadernillosRecomendados(p.paginas.length / 4) : p.encuadernacion.hojasPorCuadernillo
+}
+
 /** El diagrama de la hoja para este proyecto, con sus opciones de encuadernación. */
 export function diagramaDe(p: Proyecto): Diagrama {
   const f = buscarFormato(p.formatoId)
   return diagramar(f, p.impresion.hoja, p.impresion.donde, p.paginas.length, {
-    hojasPorCuadernillo: p.encuadernacion.hojasPorCuadernillo,
+    hojasPorCuadernillo: hojasPorCuadernilloDe(p),
     corrimientoMm: p.encuadernacion.corrimiento ? GROSOR_HOJA_MM : 0,
   })
 }
@@ -355,9 +362,19 @@ export function migrarProyecto(p: Proyecto): Proyecto {
   return {
     ...p,
     paginas: p.paginas.map(migrarPagina),
-    encuadernacion: p.encuadernacion ?? { hojasPorCuadernillo: 0, corrimiento: false },
+    encuadernacion: migrarEncuadernacion(p.encuadernacion),
     panoramas: (p.panoramas ?? []).filter((x) => dobleValida(x, p.paginas.length)),
   }
+}
+
+/**
+ * Antes no había modo automático y «todas juntas» venía elegido de entrada: esos proyectos pasan a
+ * automático. Los que tenían un tamaño elegido a mano lo conservan.
+ */
+function migrarEncuadernacion(e: Encuadernacion | undefined): Encuadernacion {
+  if (!e) return { automatico: true, hojasPorCuadernillo: 0, corrimiento: false }
+  if (e.automatico !== undefined) return e
+  return { ...e, automatico: e.hojasPorCuadernillo === 0 }
 }
 
 /** Versión vieja: un solo proyecto guardado con esta clave. Se pasa a su id al abrir. */

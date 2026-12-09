@@ -1,7 +1,7 @@
 import { repartirCuadernillos } from '../core/cuadernillos'
 import { medidaCm } from '../core/geometria'
 import { HOJAS } from '../core/hojas'
-import { diagramaDe, type Proyecto } from '../estado/proyecto'
+import { diagramaDe, hojasPorCuadernilloDe, type Proyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { TIPOS_IMPRESION } from '../guia/contenido'
 import { nombreArchivo } from './plan'
@@ -36,7 +36,7 @@ const nombreTipo = (p: Proyecto) => TIPOS_IMPRESION.find((t) => t.id === p.impre
 /** Si la tapa se puede imprimir en papel más grueso: cuadernillos de un solo cuadernillo. */
 export function admiteTapaGruesa(p: Proyecto): boolean {
   const f = buscarFormato(p.formatoId)
-  return f.cuadernillos && repartirCuadernillos(p.paginas.length / 4, p.encuadernacion.hojasPorCuadernillo).length === 1
+  return f.cuadernillos && repartirCuadernillos(p.paginas.length / 4, hojasPorCuadernilloDe(p)).length === 1
 }
 
 /** El papel, contando si la tapa va en uno más grueso. En el A6 y el 8,5 × 12 la hoja de afuera comparte A4 con la siguiente. */
@@ -57,7 +57,7 @@ export function textoCopias(p: Proyecto): string {
 
 /** "1 cuadernillo de 6 hojas" o "3 cuadernillos: 4 + 4 + 2 hojas". */
 export function textoCuadernillos(p: Proyecto): string {
-  const tamanos = repartirCuadernillos(p.paginas.length / 4, p.encuadernacion.hojasPorCuadernillo)
+  const tamanos = repartirCuadernillos(p.paginas.length / 4, hojasPorCuadernilloDe(p))
   if (tamanos.length === 1) return `1 cuadernillo de ${tamanos[0]} ${tamanos[0] === 1 ? 'hoja' : 'hojas'}`
   return `${tamanos.length} cuadernillos: ${tamanos.join(' + ')} hojas`
 }
