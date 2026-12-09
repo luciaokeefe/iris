@@ -118,7 +118,7 @@ export function PasoFotos() {
         {proyecto.fotos.length > 0 && (
           <div className="mb-5">
             <p className="versalitas mb-2 text-[11px] text-tinta-2">Tus fotos · tocá una y después una página, o arrastrala</p>
-            <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-2">
+            <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-2 sin-barra">
               {proyecto.fotos.map((f) => (
                 <FotoDeBandeja key={f.id} foto={f} elegida={elegida === f.id} alTocar={() => setElegida(elegida === f.id ? null : f.id)} alBorrar={() => borrar(f.id)} />
               ))}

@@ -143,7 +143,7 @@ export function PasoOjear() {
         </Boton>
       </div>
 
-      <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-2" aria-label="Saltar a">
+      <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-2 sin-barra" aria-label="Saltar a">
         {pliegos.map((p, j) => (
           <button
             key={j}

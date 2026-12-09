@@ -14,8 +14,9 @@
   color-scheme: light;
 }
 
+/* Modo oscuro: automático (según el sistema) salvo que se elija "claro"; o forzado con "oscuro". */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema='claro']) {
     --papel: #1e1a19;
     --papel-2: #2a2423;
     --rosa: #c99590;
@@ -27,6 +28,19 @@
     --linea: #3a3230;
     color-scheme: dark;
   }
+}
+
+:root[data-tema='oscuro'] {
+  --papel: #1e1a19;
+  --papel-2: #2a2423;
+  --rosa: #c99590;
+  --coral: #f06a63;
+  --coral-texto: #1e1a19;
+  --rosa-texto: #1e1a19;
+  --tinta: #f2e3e1;
+  --tinta-2: #b9a6a3;
+  --linea: #3a3230;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -88,5 +102,13 @@ input[type='range'] {
   }
   to {
     transform: rotateY(180deg);
+  }
+}
+
+/* Tiras que se deslizan de costado (pasos, páginas, fotos): sin barra de desplazamiento visible. */
+@utility sin-barra {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

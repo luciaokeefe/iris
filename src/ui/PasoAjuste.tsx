@@ -8,6 +8,7 @@ import { diagramaDe, fotoPorId, useProyecto } from '../estado/proyecto'
 import { buscarFormato } from '../formatos'
 import { confirmarBorrado, FotoDeBandeja, Miniatura, puntero, Tacho } from './Bandeja'
 import { Boton, Titulo, useUrlFoto } from './comunes'
+import { AyudaControles, ayudaVista } from './AyudaControles'
 import { EditorPagina } from './EditorPagina'
 import { PaginaSvg, tramoVista } from './PaginaSvg'
 
@@ -68,6 +69,8 @@ export function PasoAjuste() {
   const ph = d.pagina.alto
   const pagina = proyecto.paginas[i]
   const [pestana, setPestana] = useState<Pestana>('pagina')
+  // Ayuda de los controles: sola la primera vez que hay una foto puesta; o cuando se pide.
+  const [ayuda, setAyuda] = useState<'no' | 'primera' | 'pedida' | 'cerrada'>('no')
   const [arrastrando, setArrastrando] = useState<string | null>(null)
   const [resaltado, setResaltado] = useState<string | null>(null)
   const [elegida, setElegida] = useState<string | null>(null)
@@ -131,6 +134,11 @@ export function PasoAjuste() {
   }, [])
   const moverTexto = useCallback((id: string, x: number, y: number) => useProyecto.getState().cambiarTexto(useProyecto.getState().paginaActiva, id, { x, y }), [])
 
+  const hayFoto = !!foto || !!tramo?.foto
+  useEffect(() => {
+    if (hayFoto && ayuda === 'no' && !ayudaVista()) setAyuda('primera')
+  }, [hayFoto, ayuda])
+
   let dpi: number | null = null
   if (tramo?.foto) {
     const r = recorteDeTramo({ w: tramo.foto.ancho, h: tramo.foto.alto }, pw, ph, { panorama: { id: tramo.id, desde: 0, cantidad: tramo.cantidad, fotoId: tramo.foto.id, ajuste: tramo.ajuste }, indice: tramo.indice })
@@ -144,7 +152,7 @@ export function PasoAjuste() {
     <section>
       <Titulo detalle="Tocá la foto o el texto para elegirlo. Arrastrá para moverlo y pellizcá para acercar la foto.">Ajustá cada página</Titulo>
 
-      <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-2" aria-label="Páginas">
+      <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-2 sin-barra" aria-label="Páginas">
         {proyecto.paginas.map((p, j) => (
           <button key={p.id} type="button" onClick={() => activarPagina(j)} className="w-12 shrink-0 text-left" aria-pressed={j === i} aria-label={formato.nombrePagina(j, total)}>
             <div className={`border ${j === i ? 'border-coral outline outline-coral' : 'border-linea'}`}>
@@ -175,7 +183,7 @@ export function PasoAjuste() {
           </div>
           {proyecto.fotos.length ? (
             <>
-              <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-1">
+              <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-2 pb-1 sin-barra">
                 {proyecto.fotos.map((f) => (
                   <FotoDeBandeja
                     key={f.id}
@@ -234,6 +242,14 @@ export function PasoAjuste() {
           Siguiente →
         </Boton>
       </div>
+
+      {ayuda === 'primera' || ayuda === 'pedida' ? (
+        <AyudaControles key={ayuda} forzada={ayuda === 'pedida'} alCerrar={() => setAyuda('cerrada')} alMostrarPestana={setPestana} />
+      ) : (
+        <button type="button" onClick={() => setAyuda('pedida')} className="mt-3 text-[12px] text-tinta-2 underline">
+          ¿Cómo funcionan los controles?
+        </button>
+      )}
 
       <div role="tablist" className="mt-6 flex border-b border-linea">
         {PESTANAS.map((p) => (
@@ -640,7 +656,7 @@ function SelectorFoto({ alElegir, puedeQuitar }: { alElegir: (id: string | null)
       {fotos.length === 0 ? (
         <p className="text-[13px] text-tinta-2">Todavía no subiste fotos. Volvé al paso 2.</p>
       ) : (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-2 overflow-x-auto pb-1 sin-barra">
           {fotos.map((f) => (
             <MiniFoto key={f.id} id={f.id} alTocar={() => alElegir(f.id)} />
           ))}

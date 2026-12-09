@@ -18,7 +18,7 @@ import { AJUSTE_INICIAL, normalizarAjuste, type Ajuste } from '../core/recorte'
 import type { Donde, Formato, HojaId } from '../core/tipos'
 import type { TipoImpresionId } from '../guia/contenido'
 import { buscarFormato, existeFormato } from '../formatos'
-import { guardarProyecto, leerProyecto, limpiarFotosSinUso } from './almacen'
+import { borrarProyectoGuardado, guardarActivo, guardarProyecto, leerActivo, leerProyecto, limpiarFotosSinUso, listarProyectos } from './almacen'
 
 export type { Pagina } from '../core/pagina'
 
@@ -92,6 +92,9 @@ interface Estado {
   futuro: Proyecto[]
   /** Aviso para mostrar una vez, por ejemplo cuando se agregaron páginas en blanco. */
   aviso: string | null
+  /** Qué pantalla se ve: el proyecto abierto o la lista de Mis proyectos. */
+  vista: 'editor' | 'proyectos'
+  verVista(v: 'editor' | 'proyectos'): void
   cerrarAviso(): void
   irA(paso: Paso): void
   activarPagina(i: number): void
@@ -124,7 +127,6 @@ interface Estado {
   rehacer(): void
 }
 
-const CLAVE_ACTUAL = 'actual'
 
 /**
  * Deja la cantidad de páginas que pide el formato. Las páginas en blanco que falten van antes de la
@@ -188,6 +190,8 @@ export const useProyecto = create<Estado>((set, get) => {
     futuro: [],
     aviso: null,
     cerrarAviso: () => set({ aviso: null }),
+    vista: 'editor',
+    verVista: (vista) => set({ vista }),
     irA: (paso) => set({ paso }),
     activarPagina: (i) => set({ paginaActiva: i, seleccion: null }),
     seleccionar: (seleccion) => set({ seleccion }),
@@ -356,21 +360,66 @@ export function migrarProyecto(p: Proyecto): Proyecto {
   }
 }
 
-/** Carga el último proyecto guardado y guarda solo cada cambio, sin botón de guardar. */
+/** Versión vieja: un solo proyecto guardado con esta clave. Se pasa a su id al abrir. */
+const CLAVE_VIEJA = 'actual'
+
+let esperaGuardado: ReturnType<typeof setTimeout> | undefined
+
+/** Guarda ya el proyecto abierto (por ejemplo, antes de cambiar a otro). */
+export async function guardarAhora() {
+  clearTimeout(esperaGuardado)
+  const p = useProyecto.getState().proyecto
+  await guardarProyecto(p.id, p)
+}
+
+/** Deja abierto un proyecto: sin historial de deshacer, en el primer paso que tenga sentido. */
+export function abrirEnPantalla(p: Proyecto) {
+  const proyecto = migrarProyecto(p)
+  useProyecto.setState({
+    proyecto,
+    historial: [],
+    futuro: [],
+    seleccion: null,
+    paginaActiva: 0,
+    aviso: null,
+    vista: 'editor',
+    paso: proyecto.fotos.length ? 3 : 1,
+  })
+  guardarActivo(proyecto.id)
+}
+
+/**
+ * Al abrir la app: pasa el proyecto viejo (si hay) a su id, abre el último que se usó y guarda solo
+ * cada cambio, sin botón de guardar. También borra del dispositivo las fotos que no usa ningún proyecto.
+ */
 export async function iniciarGuardado() {
-  const guardado = await leerProyecto<Proyecto>(CLAVE_ACTUAL)
-  if (guardado) {
-    const proyecto = migrarProyecto(guardado)
-    useProyecto.setState({ proyecto })
-    void limpiarFotosSinUso(new Set(proyecto.fotos.map((f) => f.id))).catch(() => {})
+  const viejo = await leerProyecto<Proyecto>(CLAVE_VIEJA)
+  if (viejo) {
+    await guardarProyecto(viejo.id, viejo)
+    await borrarProyectoGuardado(CLAVE_VIEJA)
+    guardarActivo(viejo.id)
   }
+  const todos = (await listarProyectos<Proyecto>()).filter((p) => p && Array.isArray(p.paginas))
+  const activo = leerActivo()
+  const elegido = todos.find((p) => p.id === activo) ?? [...todos].sort((a, b) => b.modificado - a.modificado)[0]
+  if (elegido) {
+    abrirEnPantalla(elegido)
+    useProyecto.setState({ paso: 1 })
+  } else {
+    const nuevo = useProyecto.getState().proyecto
+    await guardarProyecto(nuevo.id, nuevo)
+    guardarActivo(nuevo.id)
+  }
+  void limpiarFotosSinUso(new Set(todos.flatMap((p) => p.fotos.map((f) => f.id)))).catch(() => {})
   useProyecto.setState({ cargado: true })
 
-  let espera: ReturnType<typeof setTimeout> | undefined
   useProyecto.subscribe((s, antes) => {
     if (s.proyecto === antes.proyecto) return
-    clearTimeout(espera)
-    espera = setTimeout(() => void guardarProyecto(CLAVE_ACTUAL, useProyecto.getState().proyecto), 300)
+    clearTimeout(esperaGuardado)
+    esperaGuardado = setTimeout(() => {
+      const p = useProyecto.getState().proyecto
+      void guardarProyecto(p.id, p)
+    }, 300)
   })
 }
 

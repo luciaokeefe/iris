@@ -1,7 +1,7 @@
 const comoBlob = (bytes: Uint8Array) => new Blob([bytes as BlobPart], { type: 'application/pdf' })
 
-export function descargar(bytes: Uint8Array, nombre: string) {
-  const url = URL.createObjectURL(comoBlob(bytes))
+export function descargar(bytes: Uint8Array, nombre: string, tipo = 'application/pdf') {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
   const a = document.createElement('a')
   a.href = url
   a.download = nombre
